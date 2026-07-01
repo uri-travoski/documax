@@ -1,0 +1,129 @@
+// Worker-shared module: relative imports only; ESM-only deps (unpdf) must be
+// loaded via dynamic import so the CJS worker build works (docs/gotchas.md).
+import JSZip from "jszip";
+import * as XLSX from "xlsx";
+
+export type ExtractionOutcome =
+  // text extracted locally; method matches the extraction_method enum
+  | { kind: "text"; method: "pdf-text" | "docx" | "xlsx" | "pptx" | "text-sniff"; text: string }
+  // needs a vision-capable AI provider (images always; PDFs without a text layer)
+  | { kind: "needs-vision"; source: "image" | "pdf" }
+  // nothing extractable — document still exists, metadata is filled manually
+  | { kind: "none"; reason: string };
+
+export type ExtractInput = {
+  bytes: Buffer;
+  mimeType?: string | null;
+  sourceExt?: string | null;
+};
+
+const XLSX_ROW_CAP = 500;
+const SNIFF_BYTES = 256 * 1024;
+const MIN_PDF_TEXT_CHARS = 20;
+
+const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp"]);
+const XLSX_EXTS = new Set(["xlsx", "xls"]);
+
+function kindOf(input: ExtractInput): "pdf" | "docx" | "xlsx" | "pptx" | "image" | "unknown" {
+  const ext = input.sourceExt?.toLowerCase() ?? "";
+  const mime = input.mimeType?.toLowerCase() ?? "";
+  if (ext === "pdf" || mime === "application/pdf") return "pdf";
+  if (ext === "docx" || mime.endsWith("wordprocessingml.document")) return "docx";
+  if (XLSX_EXTS.has(ext) || mime.endsWith("spreadsheetml.sheet") || mime === "application/vnd.ms-excel") return "xlsx";
+  if (ext === "pptx" || mime.endsWith("presentationml.presentation")) return "pptx";
+  if (IMAGE_EXTS.has(ext) || mime.startsWith("image/")) return "image";
+  return "unknown";
+}
+
+async function extractPdf(bytes: Buffer): Promise<ExtractionOutcome> {
+  const { extractText, getDocumentProxy } = await import("unpdf");
+  const pdf = await getDocumentProxy(new Uint8Array(bytes));
+  const { text } = await extractText(pdf, { mergePages: true });
+  const merged = (Array.isArray(text) ? text.join("\n") : text).trim();
+  if (merged.length < MIN_PDF_TEXT_CHARS) return { kind: "needs-vision", source: "pdf" };
+  return { kind: "text", method: "pdf-text", text: merged };
+}
+
+async function extractDocx(bytes: Buffer): Promise<ExtractionOutcome> {
+  const mammoth = await import("mammoth");
+  const { value } = await mammoth.extractRawText({ buffer: bytes });
+  const text = value.trim();
+  if (!text) return { kind: "none", reason: "DOCX contained no text" };
+  return { kind: "text", method: "docx", text };
+}
+
+function extractXlsx(bytes: Buffer): ExtractionOutcome {
+  const workbook = XLSX.read(bytes, { type: "buffer" });
+  const parts: string[] = [];
+  for (const name of workbook.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[name], {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+    const capped = rows.slice(0, XLSX_ROW_CAP);
+    const body = capped
+      .map((row) => row.map((cell) => String(cell ?? "")).join("\t"))
+      .join("\n")
+      .trim();
+    if (body) {
+      const truncated = rows.length > XLSX_ROW_CAP ? ` (first ${XLSX_ROW_CAP} of ${rows.length} rows)` : "";
+      parts.push(`# Sheet: ${name}${truncated}\n${body}`);
+    }
+  }
+  const text = parts.join("\n\n").trim();
+  if (!text) return { kind: "none", reason: "Spreadsheet contained no cell data" };
+  return { kind: "text", method: "xlsx", text };
+}
+
+async function extractPptx(bytes: Buffer): Promise<ExtractionOutcome> {
+  const zip = await JSZip.loadAsync(bytes);
+  const slideNames = Object.keys(zip.files)
+    .filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+    .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
+  const parts: string[] = [];
+  for (const name of slideNames) {
+    const xml = await zip.files[name].async("string");
+    const runs = [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]);
+    const slideText = runs.join(" ").replace(/\s+/g, " ").trim();
+    if (slideText) parts.push(`# Slide ${name.match(/\d+/)![0]}\n${slideText}`);
+  }
+  const text = parts.join("\n\n").trim();
+  if (!text) return { kind: "none", reason: "Presentation contained no text runs" };
+  return { kind: "text", method: "pptx", text };
+}
+
+function textSniff(bytes: Buffer): ExtractionOutcome {
+  const sample = bytes.subarray(0, SNIFF_BYTES);
+  if (sample.includes(0)) return { kind: "none", reason: "Binary content (NUL bytes)" };
+  let decoded: string;
+  try {
+    decoded = new TextDecoder("utf-8", { fatal: true }).decode(sample);
+  } catch {
+    return { kind: "none", reason: "Not valid UTF-8 text" };
+  }
+  const printable = decoded.replace(/[^\P{C}\n\r\t]/gu, "");
+  if (decoded.length === 0 || printable.length / decoded.length < 0.9) {
+    return { kind: "none", reason: "Mostly non-printable content" };
+  }
+  const text = decoded.trim();
+  if (!text) return { kind: "none", reason: "File is empty" };
+  return { kind: "text", method: "text-sniff", text };
+}
+
+export async function extractText(input: ExtractInput): Promise<ExtractionOutcome> {
+  switch (kindOf(input)) {
+    case "pdf":
+      return extractPdf(input.bytes);
+    case "docx":
+      return extractDocx(input.bytes);
+    case "xlsx":
+      return extractXlsx(input.bytes);
+    case "pptx":
+      return extractPptx(input.bytes);
+    case "image":
+      return { kind: "needs-vision", source: "image" };
+    case "unknown":
+      return textSniff(input.bytes);
+  }
+}
