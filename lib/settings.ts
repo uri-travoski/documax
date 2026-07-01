@@ -1,6 +1,8 @@
+// Worker-shared module: relative imports only (no @/ alias — the worker
+// compiles lib/** as CommonJS without Next's path mapping).
 import { eq, sql } from "drizzle-orm";
-import { db } from "@/lib/db";
-import { settings } from "@/lib/db/schema";
+import { db } from "./db";
+import { settings } from "./db/schema";
 
 export async function getSection<T extends object>(section: string): Promise<Partial<T>> {
   const rows = await db.select().from(settings).where(eq(settings.section, section)).limit(1);
