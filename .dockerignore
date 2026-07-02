@@ -1,0 +1,9 @@
+node_modules
+.next
+worker/dist
+.git
+.env
+docs
+DESIGN.md
+scripts
+*.md

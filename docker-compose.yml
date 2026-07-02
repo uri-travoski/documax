@@ -1,32 +1,45 @@
 services:
-  app:
-    image: ghcr.io/OWNER/documax:latest
-    command: ["node", "server.js"]
+  migrate:
+    image: ${DOCUMAX_IMAGE:-ghcr.io/OWNER/documax:latest}
+    command: ["node", "worker/dist/worker/migrate.js"]
     env_file: .env
     environment:
-      # IPv4-first: undici's IPv6 attempt black-holes on hosts with dead IPv6
-      # egress (see docs/gotchas.md) — required, not optional.
+      # IPv4-first: undici/DNS on hosts with dead IPv6 egress black-holes
+      # otherwise (see docs/gotchas.md) — required on every service.
       NODE_OPTIONS: "--dns-result-order=ipv4first --no-network-family-autoselection"
-    ports:
-      - "3000:3000"
     depends_on:
       - postgres
-      - redis
+    restart: "no"
+
+  app:
+    image: ${DOCUMAX_IMAGE:-ghcr.io/OWNER/documax:latest}
+    env_file: .env
+    environment:
+      NODE_OPTIONS: "--dns-result-order=ipv4first --no-network-family-autoselection"
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
     volumes:
-      - /srv/docker/documax/documents:/data/documents
+      - ${DOCUMENTS_PATH:-/srv/docker/documax/documents}:/data/documents
     restart: unless-stopped
 
   worker:
-    image: ghcr.io/OWNER/documax:latest
-    command: ["node", "worker/dist/index.js"]
+    image: ${DOCUMAX_IMAGE:-ghcr.io/OWNER/documax:latest}
+    command: ["node", "worker/dist/worker/index.js"]
     env_file: .env
     environment:
       NODE_OPTIONS: "--dns-result-order=ipv4first --no-network-family-autoselection"
     depends_on:
-      - postgres
-      - redis
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
     volumes:
-      - /srv/docker/documax/documents:/data/documents
+      - ${DOCUMENTS_PATH:-/srv/docker/documax/documents}:/data/documents
     restart: unless-stopped
 
   postgres:
@@ -38,13 +51,14 @@ services:
       POSTGRES_USER: documax
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
     ports:
-      - "127.0.0.1:5432:5432"
+      # loopback-only, for host tooling (psql, backups, drizzle-kit)
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - /srv/docker/documax/postgres:/var/lib/postgresql
+      - ${POSTGRES_PATH:-/srv/docker/documax/postgres}:/var/lib/postgresql
     restart: unless-stopped
 
   redis:
     image: redis:7
     volumes:
-      - /srv/docker/documax/redis:/data
+      - ${REDIS_PATH:-/srv/docker/documax/redis}:/data
     restart: unless-stopped

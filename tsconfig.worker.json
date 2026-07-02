@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "node16",
+    "moduleResolution": "node16",
+    "lib": ["ES2022"],
+    "outDir": "worker/dist",
+    "rootDir": ".",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "noEmit": false,
+    "sourceMap": false,
+    "types": ["node"]
+  },
+  "include": ["worker/**/*.ts", "lib/**/*.ts", "lib/email/pdfmake.d.ts"],
+  "exclude": [
+    "worker/dist",
+    "node_modules",
+    "lib/auth",
+    "lib/api",
+    "lib/documents",
+    "lib/search.ts",
+    "lib/telegram/webhook.ts"
+  ]
+}

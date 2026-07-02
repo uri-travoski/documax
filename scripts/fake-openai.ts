@@ -49,7 +49,7 @@ export function startFakeOpenAi(port: number): Promise<{ server: Server; stats: 
       json(404, { error: { message: `no fake for ${req.method} ${path}` } });
     });
   });
-  return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve({ server, stats })));
+  return new Promise((resolve) => server.listen(port, process.env.BIND_HOST ?? "127.0.0.1", () => resolve({ server, stats })));
 }
 
 if (process.argv[1]?.endsWith("fake-openai.ts")) {

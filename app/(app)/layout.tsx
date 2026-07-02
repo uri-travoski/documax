@@ -9,10 +9,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const counts = await tabCounts();
   return (
     <div className="app">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-ink"
+      >
+        Skip to content
+      </a>
       <CommandPalette />
       <TopBar />
       <TabStrip counts={counts} />
-      <main className="content">
+      <main className="content" id="main">
         <div className="content-inner">{children}</div>
       </main>
     </div>
