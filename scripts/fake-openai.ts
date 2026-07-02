@@ -17,6 +17,9 @@ export const CLASSIFICATION_FIXTURE = {
   confidence: 88,
 };
 
+export const FAKE_OCR_TEXT =
+  "FAKE-OCR: Woolworths Metro receipt, TOTAL $148.20 AUD, 28/06/2026.";
+
 export function startFakeOpenAi(port: number): Promise<{ server: Server; stats: Record<string, number> }> {
   const stats: Record<string, number> = {};
   const server = createServer((req, res) => {
@@ -26,17 +29,25 @@ export function startFakeOpenAi(port: number): Promise<{ server: Server; stats: 
       res.writeHead(code, { "Content-Type": "application/json" });
       res.end(JSON.stringify(body));
     };
-    if (req.method === "GET" && path === "/stats") return json(200, stats);
-    if (path.startsWith("/fail/")) return json(500, { error: { message: "simulated provider outage" } });
-    if (req.method === "POST" && path === "/v1/chat/completions") {
-      return json(200, {
-        choices: [{ message: { role: "assistant", content: JSON.stringify(CLASSIFICATION_FIXTURE) } }],
-      });
-    }
-    if (req.method === "POST" && path === "/v1/embeddings") {
-      return json(200, { data: [{ embedding: Array.from({ length: 1536 }, (_, i) => (i % 7) / 100) }] });
-    }
-    json(404, { error: { message: `no fake for ${req.method} ${path}` } });
+    const chunks: Buffer[] = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const body = chunks.length ? Buffer.concat(chunks).toString("utf8") : "";
+      if (req.method === "GET" && path === "/stats") return json(200, stats);
+      if (path.startsWith("/fail/")) return json(500, { error: { message: "simulated provider outage" } });
+      if (req.method === "POST" && path === "/v1/chat/completions") {
+        // vision calls carry an image_url part -> answer like an OCR pass;
+        // plain text calls -> answer like the classifier
+        const content = body.includes('"image_url"')
+          ? FAKE_OCR_TEXT
+          : JSON.stringify(CLASSIFICATION_FIXTURE);
+        return json(200, { choices: [{ message: { role: "assistant", content } }] });
+      }
+      if (req.method === "POST" && path === "/v1/embeddings") {
+        return json(200, { data: [{ embedding: Array.from({ length: 1536 }, (_, i) => (i % 7) / 100) }] });
+      }
+      json(404, { error: { message: `no fake for ${req.method} ${path}` } });
+    });
   });
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve({ server, stats })));
 }
