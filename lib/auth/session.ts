@@ -19,7 +19,10 @@ export async function createSession(userId: number): Promise<void> {
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    // Secure by default in production (DocuMax is meant to run behind a TLS
+    // reverse proxy). Set COOKIE_INSECURE=1 ONLY for plain-HTTP LAN testing —
+    // browsers drop Secure cookies over http:// on non-localhost hosts.
+    secure: process.env.COOKIE_INSECURE === "1" ? false : process.env.NODE_ENV === "production",
     path: "/",
     expires: expiresAt,
   });
