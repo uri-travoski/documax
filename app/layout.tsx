@@ -30,8 +30,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="en"
       data-theme="light"
+      suppressHydrationWarning
       className={`${notoSans.variable} ${bricolage.variable} ${jetbrains.variable}`}
     >
+      <head>
+        <script
+          // restore the persisted theme before first paint
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('documax-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}",
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   );
