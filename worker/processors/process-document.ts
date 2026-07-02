@@ -6,10 +6,10 @@ import { getActiveEmbeddingsProvider, withProvider } from "../../lib/ai/provider
 import { db } from "../../lib/db";
 import { categories, documents, documentTypes, ingestionEvents } from "../../lib/db/schema";
 import { extractText } from "../../lib/extract";
+import { applyRules } from "../../lib/rules";
 import { getSection } from "../../lib/settings";
 import { getDriverForProvider } from "../../lib/storage";
 import { linkTaxonomy } from "../../lib/taxonomy";
-import { makeThumbnail } from "../../lib/thumbs";
 
 export type ProcessJobData = { documentId: number };
 
@@ -100,6 +100,7 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
       .update(documents)
       .set({
         name: classification.document_name ?? doc.originalFilename,
+        vendor: classification.vendor,
         aiSummary: classification.summary,
         aiConfidence: classification.confidence,
         aiProviderId: provider.id,
@@ -113,17 +114,7 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
     await linkTaxonomy(doc.id, classification);
   });
 
-  // ---- thumbnail (non-fatal: tile fallback in the UI) ----
-  try {
-    const thumb = await makeThumbnail({ bytes, mimeType: doc.mimeType, sourceExt: doc.sourceExt });
-    if (thumb) {
-      const thumbnailKey = `thumb/${doc.publicId}.webp`;
-      await driver.put(thumbnailKey, thumb, "image/webp");
-      await db.update(documents).set({ thumbnailKey }).where(eq(documents.id, doc.id));
-    }
-  } catch (e) {
-    console.warn(`[thumb] doc ${doc.id} non-fatal: ${e instanceof Error ? e.message : e}`);
-  }
+  // (thumbnails removed — the UI renders a colour-by-type file icon instead)
 
   // ---- embed (non-fatal, own try/catch: an embedding failure must never
   // mark an extracted document failed; re-embed backfills later) ----
@@ -177,6 +168,8 @@ export async function processDocument(job: Job<ProcessJobData>): Promise<void> {
         updatedAt: new Date(),
       })
       .where(eq(documents.id, documentId));
+    // rules run AFTER AI (the design order: received → AI → rules → review)
+    await runRules(documentId);
     console.log(`[process] doc ${documentId}: ai_processed`);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
@@ -192,7 +185,19 @@ export async function processDocument(job: Job<ProcessJobData>): Promise<void> {
         updatedAt: new Date(),
       })
       .where(eq(documents.id, documentId));
+    // rules still apply on a final AI failure — hence "Failed + Rules applied"
+    if (isFinal) await runRules(documentId);
     console.error(`[process] doc ${documentId} attempt ${job.attemptsMade + 1} failed: ${message}`);
     throw e; // hand back to BullMQ for backoff/retry accounting
+  }
+}
+
+// rules are non-fatal: a rules error never fails an otherwise-processed document
+async function runRules(documentId: number): Promise<void> {
+  try {
+    const { appliedNames } = await applyRules(documentId);
+    if (appliedNames.length) console.log(`[rules] doc ${documentId}: applied ${appliedNames.join(", ")}`);
+  } catch (e) {
+    console.warn(`[rules] doc ${documentId} non-fatal: ${e instanceof Error ? e.message : e}`);
   }
 }

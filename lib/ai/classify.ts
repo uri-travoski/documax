@@ -8,7 +8,8 @@ import type { ProviderRow } from "./client";
 export type Classification = {
   document_name: string | null;
   document_type: string | null;
-  category: string | null;
+  categories: string[];
+  vendor: string | null;
   tags: string[];
   document_date: string | null;
   expiry_date: string | null;
@@ -43,7 +44,8 @@ function buildPrompt(input: ClassifyInput): string {
     "Keys (use null when unknown, never invent values):",
     '- document_name: short human title, e.g. "Passport — Maya Chen" or "Woolworths grocery receipt"',
     "- document_type: one word/phrase like Receipt, Invoice, Passport, Insurance Policy, Contract, Statement",
-    "- category: broad grouping like Identity, Finance, Household, Vehicle, Medical, Work",
+    "- categories: array of broad groupings that apply, like Identity, Finance, Household, Vehicle, Medical, Work",
+    '- vendor: the company/organisation/merchant the document is from, e.g. "Woolworths", "Qantas", "NRMA"',
     "- tags: array of up to 8 short lowercase keywords",
     "- document_date: the document's own date, YYYY-MM-DD",
     "- expiry_date: expiry/renewal/due date if the document has one, YYYY-MM-DD",
@@ -59,7 +61,7 @@ function buildPrompt(input: ClassifyInput): string {
     lines.push(`Prefer an existing document_type when one fits: ${input.existingTypes.join(", ")}`);
   }
   if (input.existingCategories?.length) {
-    lines.push(`Prefer an existing category when one fits: ${input.existingCategories.join(", ")}`);
+    lines.push(`Prefer existing categories when they fit: ${input.existingCategories.join(", ")}`);
   }
   const context = [
     input.filename ? `Filename: ${input.filename}` : null,
@@ -89,10 +91,15 @@ function coerce(raw: unknown): Classification {
     const n = typeof o.confidence === "number" ? o.confidence : Number(o.confidence);
     return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 50;
   })();
+  const categories = (() => {
+    const raw = Array.isArray(o.categories) ? o.categories : o.category ? [o.category] : [];
+    return [...new Set(raw.map((c) => String(c).trim()).filter(Boolean))].slice(0, 6);
+  })();
   return {
     document_name: str(o.document_name),
     document_type: str(o.document_type),
-    category: str(o.category),
+    categories,
+    vendor: str(o.vendor),
     tags: Array.isArray(o.tags)
       ? o.tags.map((t) => String(t).trim().toLowerCase()).filter(Boolean).slice(0, MAX_TAGS)
       : [],

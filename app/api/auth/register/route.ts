@@ -3,6 +3,7 @@ import { createSession } from "@/lib/auth/session";
 import { hashPassword, passwordProblem } from "@/lib/auth/password";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
+import { seedDefaultRules } from "@/lib/rules";
 import { getSection, mergeSection } from "@/lib/settings";
 
 type GeneralSettings = { registrationClosed?: boolean };
@@ -37,6 +38,8 @@ export async function POST(request: Request) {
   if (!user) return Response.json({ error: "Registration is closed." }, { status: 403 });
 
   await mergeSection<GeneralSettings>("general", { registrationClosed: true });
+  // ship a fresh instance with the built-in rules (non-fatal)
+  await seedDefaultRules().catch((e) => console.warn(`[register] rule seed skipped: ${e instanceof Error ? e.message : e}`));
   await createSession(user.id);
   return Response.json(
     { publicId: user.publicId, name: user.name, email: user.email, role: user.role },

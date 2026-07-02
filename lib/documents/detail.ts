@@ -39,15 +39,16 @@ export type DocDetailDto = {
   expiryDate: string | null;
   amount: string | null;
   currency: string | null;
+  vendor: string | null;
   aiSummary: string | null;
   aiConfidence: number | null;
   extractedText: string | null;
   fileUrl: string | null;
   previewKind: "image" | "pdf" | "none";
   typeId: number | null;
-  categoryId: number | null;
+  categoryIds: number[];
+  ownerIds: number[];
   tagNames: string[];
-  ownerNames: string[];
   stages: Stage[];
   events: { channel: string; who: string | null; subject: string | null; ip: string | null; time: string }[];
   providers: { classify: string | null; vision: string | null };
@@ -71,9 +72,9 @@ export async function loadDocDetail(publicId: string): Promise<DocDetailDto | nu
       : undefined;
 
   const [typeLink] = await db.select({ id: documentTypeLinks.typeId }).from(documentTypeLinks).where(eq(documentTypeLinks.documentId, doc.id)).limit(1);
-  const [catLink] = await db.select({ id: documentCategories.categoryId }).from(documentCategories).where(eq(documentCategories.documentId, doc.id)).limit(1);
+  const catRows = await db.select({ id: documentCategories.categoryId }).from(documentCategories).where(eq(documentCategories.documentId, doc.id));
   const tagRows = await db.select({ name: tags.name }).from(documentTags).innerJoin(tags, eq(documentTags.tagId, tags.id)).where(eq(documentTags.documentId, doc.id));
-  const ownerRows = await db.select({ name: owners.name }).from(documentOwners).innerJoin(owners, eq(documentOwners.ownerId, owners.id)).where(eq(documentOwners.documentId, doc.id));
+  const ownerRows = await db.select({ id: documentOwners.ownerId }).from(documentOwners).where(eq(documentOwners.documentId, doc.id));
   const events = await db.select().from(ingestionEvents).where(eq(ingestionEvents.documentId, doc.id)).orderBy(asc(ingestionEvents.id));
 
   const providerIds = [doc.aiProviderId, doc.aiVisionProviderId].filter((x): x is number => x != null);
@@ -159,9 +160,14 @@ export async function loadDocDetail(publicId: string): Promise<DocDetailDto | nu
       error: failed && errStage === "classify" ? err ?? undefined : undefined,
     },
     {
-      title: "Thumbnail",
-      state: doc.thumbnailKey ? "done" : processed ? "skipped" : "pending",
-      note: doc.thumbnailKey ? undefined : processed ? "typed tile fallback" : undefined,
+      title: "Rules",
+      state: doc.rulesAppliedAt ? "done" : processed || failed ? "skipped" : "pending",
+      note: doc.rulesAppliedAt
+        ? `applied: ${(Array.isArray(doc.appliedRules) ? (doc.appliedRules as string[]) : []).join(", ") || "—"}`
+        : processed || failed
+          ? "no rule matched"
+          : undefined,
+      time: fmtTime(doc.rulesAppliedAt),
     },
     {
       title: "Embedded",
@@ -198,15 +204,16 @@ export async function loadDocDetail(publicId: string): Promise<DocDetailDto | nu
     expiryDate: doc.expiryDate,
     amount: doc.amount,
     currency: doc.currency,
+    vendor: doc.vendor,
     aiSummary: doc.aiSummary,
     aiConfidence: doc.aiConfidence,
     extractedText: doc.extractedText ? doc.extractedText.slice(0, 20_000) : null,
     fileUrl,
     previewKind,
     typeId: typeLink?.id ?? null,
-    categoryId: catLink?.id ?? null,
+    categoryIds: catRows.map((c) => c.id),
+    ownerIds: ownerRows.map((o) => o.id),
     tagNames: tagRows.map((t) => t.name),
-    ownerNames: ownerRows.map((o) => o.name),
     stages,
     events: events.map((e) => ({
       channel: e.channel,
@@ -222,4 +229,9 @@ export async function loadDocDetail(publicId: string): Promise<DocDetailDto | nu
 
 export async function listCategories() {
   return db.select({ id: categories.id, name: categories.name }).from(categories).orderBy(asc(categories.name));
+}
+
+// document users
+export async function listOwners() {
+  return db.select({ id: owners.id, name: owners.name }).from(owners).orderBy(asc(owners.name));
 }

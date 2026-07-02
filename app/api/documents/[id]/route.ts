@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { documents } from "@/lib/db/schema";
 import { loadDocDetail } from "@/lib/documents/detail";
 import { getDriverForProvider } from "@/lib/storage";
-import { replaceCategoryLink, replaceTags, replaceTypeLink } from "@/lib/taxonomy";
+import { replaceCategoryLinks, replaceOwnerLinks, replaceTags, replaceTypeLink } from "@/lib/taxonomy";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -36,6 +36,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const set: Partial<typeof documents.$inferInsert> = { updatedAt: new Date() };
   if (typeof b.name === "string") set.name = b.name.trim() || null;
+  if ("vendor" in b) set.vendor = typeof b.vendor === "string" && b.vendor.trim() ? b.vendor.trim() : null;
   for (const field of ["documentDate", "expiryDate"] as const) {
     if (field in b) {
       const v = b[field];
@@ -64,7 +65,12 @@ export async function PATCH(request: Request, { params }: Params) {
 
   await db.update(documents).set(set).where(eq(documents.id, doc.id));
   if ("typeId" in b) await replaceTypeLink(doc.id, Number.isInteger(b.typeId) ? b.typeId : null);
-  if ("categoryId" in b) await replaceCategoryLink(doc.id, Number.isInteger(b.categoryId) ? b.categoryId : null);
+  if ("categoryIds" in b && Array.isArray(b.categoryIds)) {
+    await replaceCategoryLinks(doc.id, b.categoryIds.filter((x: unknown) => Number.isInteger(x)));
+  }
+  if ("ownerIds" in b && Array.isArray(b.ownerIds)) {
+    await replaceOwnerLinks(doc.id, b.ownerIds.filter((x: unknown) => Number.isInteger(x)));
+  }
   if ("tags" in b && Array.isArray(b.tags)) {
     await replaceTags(
       doc.id,
@@ -85,7 +91,6 @@ export async function DELETE(request: Request, { params }: Params) {
   try {
     const driver = await getDriverForProvider(doc.storageProvider);
     await driver.delete(doc.storageKey);
-    if (doc.thumbnailKey) await driver.delete(doc.thumbnailKey);
   } catch (e) {
     console.warn(`[delete] storage cleanup failed for ${doc.publicId}: ${e instanceof Error ? e.message : e}`);
   }

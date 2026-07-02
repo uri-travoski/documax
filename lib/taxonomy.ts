@@ -49,6 +49,23 @@ async function matchByName(
   return rows[0]?.id ?? null;
 }
 
+// create-or-match by name (case-insensitive). Rules explicitly assign these,
+// so an unknown value is created rather than dropped.
+export async function matchOrCreateNamed(
+  table: typeof documentTypes | typeof categories | typeof owners,
+  name: string,
+): Promise<number> {
+  const existing = await matchByName(table, name);
+  if (existing) return existing;
+  const inserted = await db
+    .insert(table)
+    .values({ name })
+    .onConflictDoNothing({ target: table.name })
+    .returning({ id: table.id });
+  if (inserted[0]) return inserted[0].id;
+  return (await matchByName(table, name))!;
+}
+
 // human edits from the detail page: replace semantics
 export async function replaceTags(documentId: number, names: string[]): Promise<void> {
   await db.delete(documentTags).where(eq(documentTags.documentId, documentId));
@@ -65,10 +82,19 @@ export async function replaceTypeLink(documentId: number, typeId: number | null)
   }
 }
 
-export async function replaceCategoryLink(documentId: number, categoryId: number | null): Promise<void> {
+// categories are multi-value; replace the whole set
+export async function replaceCategoryLinks(documentId: number, categoryIds: number[]): Promise<void> {
   await db.delete(documentCategories).where(eq(documentCategories.documentId, documentId));
-  if (categoryId) {
+  for (const categoryId of [...new Set(categoryIds)]) {
     await db.insert(documentCategories).values({ documentId, categoryId }).onConflictDoNothing();
+  }
+}
+
+// document users (owners) are multi-value; replace the whole set
+export async function replaceOwnerLinks(documentId: number, ownerIds: number[]): Promise<void> {
+  await db.delete(documentOwners).where(eq(documentOwners.documentId, documentId));
+  for (const ownerId of [...new Set(ownerIds)]) {
+    await db.insert(documentOwners).values({ documentId, ownerId }).onConflictDoNothing();
   }
 }
 
@@ -83,8 +109,8 @@ export async function linkTaxonomy(documentId: number, c: Classification): Promi
       await db.insert(documentTypeLinks).values({ documentId, typeId }).onConflictDoNothing();
     }
   }
-  if (c.category) {
-    const categoryId = await matchByName(categories, c.category);
+  for (const categoryName of c.categories) {
+    const categoryId = await matchByName(categories, categoryName);
     if (categoryId) {
       await db.insert(documentCategories).values({ documentId, categoryId }).onConflictDoNothing();
     }

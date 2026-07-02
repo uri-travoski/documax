@@ -1,8 +1,9 @@
 "use client";
 
-import { File, MagnifyingGlass } from "@phosphor-icons/react";
+import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DocThumb } from "@/components/doc-thumb";
 import type { SearchResult } from "@/lib/search";
 
 export const OPEN_PALETTE_EVENT = "documax-open-palette";
@@ -116,16 +117,7 @@ export function CommandPalette() {
               onMouseEnter={() => setActive(i)}
               onClick={() => go(r)}
             >
-              <span className="doc-thumb">
-                {r.thumbUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.thumbUrl} alt="" loading="lazy" />
-                ) : r.ext ? (
-                  <span className="ext">{r.ext}</span>
-                ) : (
-                  <File size={18} />
-                )}
-              </span>
+              <DocThumb ext={r.ext} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="doc-title">{r.title}</span>
                 {r.snippet && <Snippet segments={r.snippet} />}

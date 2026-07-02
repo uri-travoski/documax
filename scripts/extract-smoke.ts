@@ -4,7 +4,6 @@ import JSZip from "jszip";
 import sharp from "sharp";
 import * as XLSX from "xlsx";
 import { extractText } from "../lib/extract";
-import { makeThumbnail } from "../lib/thumbs";
 
 // minimal valid single-page PDF with a Helvetica text op (empty content
 // stream when text is "")
@@ -129,24 +128,6 @@ async function main() {
   });
   if (binary.kind !== "none") throw new Error(`binary: expected none, got ${JSON.stringify(binary)}`);
   console.log(`binary: ok (none — ${binary.reason})`);
-
-  // thumbnails
-  const imgThumb = await makeThumbnail({ bytes: png, sourceExt: "png", mimeType: "image/png" });
-  if (!imgThumb) throw new Error("image thumbnail failed");
-  const meta = await sharp(imgThumb).metadata();
-  if (meta.format !== "webp" || (meta.width ?? 0) > 480) {
-    throw new Error(`image thumb wrong: ${meta.format} ${meta.width}`);
-  }
-  console.log(`image thumb: ok (${meta.width}px webp)`);
-
-  const pdfThumb = await makeThumbnail({ bytes: buildPdf("Thumbnail render check"), sourceExt: "pdf" });
-  if (!pdfThumb) throw new Error("pdf thumbnail failed");
-  const pmeta = await sharp(pdfThumb).metadata();
-  console.log(`pdf thumb: ok (${pmeta.width}x${pmeta.height} ${pmeta.format})`);
-
-  const officeThumb = await makeThumbnail({ bytes: buildXlsx(), sourceExt: "xlsx" });
-  if (officeThumb !== null) throw new Error("office files should fall back to typed tile (null)");
-  console.log("office thumb: ok (null -> typed tile)");
 
   console.log("extract smoke passed");
   process.exit(0);

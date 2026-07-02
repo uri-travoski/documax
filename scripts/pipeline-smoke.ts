@@ -9,7 +9,6 @@ import { encryptSecret } from "../lib/crypto";
 import { db } from "../lib/db";
 import { aiProviders, documents, documentTags, documentTypeLinks, documentTypes, tags } from "../lib/db/schema";
 import { ingestFile } from "../lib/ingest";
-import { LocalDriver } from "../lib/storage/local";
 import { processDocument, type ProcessJobData } from "../worker/processors/process-document";
 import { startFakeOpenAi } from "./fake-openai";
 
@@ -84,11 +83,7 @@ async function main() {
   if (tagCount.length !== 2) throw new Error(`pdf tags ${tagCount.length}`);
   const typeLinks = await db.select().from(documentTypeLinks).where(eq(documentTypeLinks.documentId, pdfDoc.id));
   if (typeLinks.length !== 1) throw new Error("pdf type not linked to existing Receipt");
-  if (!pdfDoc.thumbnailKey?.startsWith("thumb/")) throw new Error(`pdf thumb ${pdfDoc.thumbnailKey}`);
-  const thumbBytes = await new LocalDriver().get(pdfDoc.thumbnailKey);
-  const meta = await sharp(thumbBytes).metadata();
-  if (meta.format !== "webp") throw new Error("pdf thumbnail is not webp");
-  console.log("pdf pipeline: ok (extract/classify/taxonomy/thumb/embed/finalize)");
+  console.log("pdf pipeline: ok (extract/classify/taxonomy/embed/finalize)");
 
   // 2. image -> vision path
   const png = await sharp({ create: { width: 900, height: 700, channels: 3, background: { r: 200, g: 200, b: 200 } } }).png().toBuffer();
@@ -101,8 +96,7 @@ async function main() {
   if (imgDoc.processingStatus !== "ai_processed") throw new Error(`img status ${imgDoc.processingStatus}: ${imgDoc.processingError}`);
   if (imgDoc.extractionMethod !== "vision" || !imgDoc.aiVisionProviderId) throw new Error("img vision provenance missing");
   if (!imgDoc.extractedText?.startsWith("FAKE-OCR")) throw new Error(`img text ${imgDoc.extractedText?.slice(0, 40)}`);
-  if (!imgDoc.thumbnailKey) throw new Error("img thumbnail missing");
-  console.log("image pipeline: ok (vision extract + provenance + thumb)");
+  console.log("image pipeline: ok (vision extract + provenance)");
 
   // 3. honest failure: no chat provider -> retrying with stage-prefixed error
   await db.update(aiProviders).set({ enabled: false }).where(eq(aiProviders.name, "pipe-ai"));

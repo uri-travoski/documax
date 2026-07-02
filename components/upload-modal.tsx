@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckCircle, UploadSimple, WarningCircle, X } from "@phosphor-icons/react";
+import { CheckCircle, WarningCircle, X } from "@phosphor-icons/react";
+import { UploadIcon } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -61,7 +62,9 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
             }}
             onClick={() => inputRef.current?.click()}
           >
-            <UploadSimple size={32} style={{ color: "var(--color-accent-default)" }} />
+            <span style={{ color: "var(--color-accent-default)" }}>
+              <UploadIcon size={32} />
+            </span>
             <p className="mt-2">Drag files here, or click to choose</p>
             <p className="help mt-1">Any format — PDF, Word, Excel, PowerPoint, photos, unknown files</p>
           </div>

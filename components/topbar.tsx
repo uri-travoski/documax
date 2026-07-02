@@ -1,10 +1,11 @@
 "use client";
 
-import { Gear, List, Moon, SignOut, Sun, UploadSimple } from "@phosphor-icons/react";
+import { Gear, List, Moon, SignOut, Sun } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand";
+import { UploadIcon } from "@/components/icons";
 import { UploadModal } from "@/components/upload-modal";
 
 function ThemeItem() {
@@ -43,17 +44,20 @@ export function TopBar() {
 
   return (
     <header className="topbar">
-      <span className="inline-flex items-center gap-2">
-        <span style={{ color: "var(--color-header-fg)" }}>
-          <BrandMark size={22} />
+      <span className="inline-flex items-center gap-2.5">
+        <span className="inline-flex items-center" style={{ color: "var(--color-header-fg)" }}>
+          <BrandMark size={32} />
         </span>
-        <span className="brand-word font-display text-base font-semibold only-desktop">
+        <span
+          className="brand-word font-display font-semibold leading-none only-desktop"
+          style={{ fontSize: "1.6rem", paddingTop: "4px" }}
+        >
           DocuMax
         </span>
       </span>
       <div className="topbar-actions">
         <button className="btn btn--primary btn--sm" onClick={() => setUploadOpen(true)}>
-          <UploadSimple size={16} />
+          <UploadIcon size={20} />
           <span className="only-desktop">Upload</span>
         </button>
         <div className="relative" ref={menuRef}>
@@ -64,7 +68,7 @@ export function TopBar() {
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((v) => !v)}
           >
-            <List size={18} />
+            <List size={22} />
           </button>
           {menuOpen && (
             <div className="menu">

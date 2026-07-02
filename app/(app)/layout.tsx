@@ -1,4 +1,6 @@
 import { CommandPalette } from "@/components/command-palette";
+import { DialogProvider } from "@/components/dialog";
+import { FilterPanel } from "@/components/filter-panel";
 import { TabStrip } from "@/components/tab-strip";
 import { TopBar } from "@/components/topbar";
 import { requireUser } from "@/lib/auth/guards";
@@ -8,19 +10,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   await requireUser();
   const counts = await tabCounts();
   return (
-    <div className="app">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-ink"
-      >
-        Skip to content
-      </a>
-      <CommandPalette />
-      <TopBar />
-      <TabStrip counts={counts} />
-      <main className="content" id="main">
-        <div className="content-inner">{children}</div>
-      </main>
-    </div>
+    <DialogProvider>
+      <div className="app">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-ink"
+        >
+          Skip to content
+        </a>
+        <CommandPalette />
+        <TopBar />
+        <TabStrip counts={counts} />
+        <FilterPanel />
+        <main className="content" id="main">
+          <div className="content-inner">{children}</div>
+        </main>
+      </div>
+    </DialogProvider>
   );
 }

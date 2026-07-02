@@ -6,14 +6,12 @@ import { createEmbedding } from "@/lib/ai/client";
 import { getActiveEmbeddingsProvider } from "@/lib/ai/providers";
 import { db } from "@/lib/db";
 import { documents } from "@/lib/db/schema";
-import { getDriverForProvider } from "@/lib/storage";
 
 export type SnippetSegment = { text: string; mark: boolean };
 export type SearchResult = {
   publicId: string;
   title: string;
   ext: string | null;
-  thumbUrl: string | null;
   reviewed: boolean;
   snippet: SnippetSegment[] | null;
 };
@@ -44,35 +42,19 @@ type RawHit = {
   name: string | null;
   original_filename: string;
   source_ext: string | null;
-  thumbnail_key: string | null;
-  storage_provider: string;
   reviewed: boolean;
   headline: string | null;
   score: number;
 };
 
-async function withThumbs(hits: RawHit[]): Promise<SearchResult[]> {
-  return Promise.all(
-    hits.map(async (h) => {
-      let thumbUrl: string | null = null;
-      if (h.thumbnail_key) {
-        try {
-          const driver = await getDriverForProvider(h.storage_provider);
-          thumbUrl = await driver.getSignedUrl(h.thumbnail_key, { ttlSeconds: 600, mime: "image/webp" });
-        } catch {
-          thumbUrl = null;
-        }
-      }
-      return {
-        publicId: h.public_id,
-        title: h.name ?? h.original_filename,
-        ext: h.source_ext,
-        thumbUrl,
-        reviewed: h.reviewed,
-        snippet: h.headline ? parseSnippet(h.headline) : null,
-      };
-    }),
-  );
+function toResults(hits: RawHit[]): SearchResult[] {
+  return hits.map((h) => ({
+    publicId: h.public_id,
+    title: h.name ?? h.original_filename,
+    ext: h.source_ext,
+    reviewed: h.reviewed,
+    snippet: h.headline ? parseSnippet(h.headline) : null,
+  }));
 }
 
 export async function searchDocuments(q: string): Promise<{ results: SearchResult[]; semantic: boolean }> {
@@ -81,7 +63,7 @@ export async function searchDocuments(q: string): Promise<{ results: SearchResul
 
   const fts = (
     await db.execute(sql`
-      SELECT id, public_id, name, original_filename, source_ext, thumbnail_key, storage_provider,
+      SELECT id, public_id, name, original_filename, source_ext,
         reviewed_at IS NOT NULL AS reviewed,
         ts_headline('english', left(extracted_text, 4000), websearch_to_tsquery('english', ${query}),
           ${sql.raw(`'StartSel="${START}", StopSel="${STOP}", MaxWords=18, MinWords=8'`)}) AS headline,
@@ -95,7 +77,7 @@ export async function searchDocuments(q: string): Promise<{ results: SearchResul
 
   const titles = (
     await db.execute(sql`
-      SELECT id, public_id, name, original_filename, source_ext, thumbnail_key, storage_provider,
+      SELECT id, public_id, name, original_filename, source_ext,
         reviewed_at IS NOT NULL AS reviewed, NULL AS headline, 0.05::float AS score
       FROM documents
       WHERE name ILIKE ${"%" + query + "%"} OR original_filename ILIKE ${"%" + query + "%"}
@@ -112,7 +94,7 @@ export async function searchDocuments(q: string): Promise<{ results: SearchResul
       const vec = JSON.stringify(vector);
       vecHits = (
         await db.execute(sql`
-          SELECT id, public_id, name, original_filename, source_ext, thumbnail_key, storage_provider,
+          SELECT id, public_id, name, original_filename, source_ext,
             reviewed_at IS NOT NULL AS reviewed, NULL AS headline,
             (1 - (embedding <=> ${vec}::vector))::float * 0.5 AS score
           FROM documents
@@ -140,7 +122,7 @@ export async function searchDocuments(q: string): Promise<{ results: SearchResul
     }
   }
   const merged = [...byId.values()].sort((a, b) => b.score - a.score).slice(0, LIMIT);
-  return { results: await withThumbs(merged), semantic };
+  return { results: toResults(merged), semantic };
 }
 
 export async function recentDocuments(limit = 8): Promise<SearchResult[]> {
@@ -151,14 +133,12 @@ export async function recentDocuments(limit = 8): Promise<SearchResult[]> {
       name: documents.name,
       original_filename: documents.originalFilename,
       source_ext: documents.sourceExt,
-      thumbnail_key: documents.thumbnailKey,
-      storage_provider: documents.storageProvider,
       reviewed: sql<boolean>`reviewed_at IS NOT NULL`,
     })
     .from(documents)
     .orderBy(desc(documents.createdAt))
     .limit(limit);
-  return withThumbs(rows.map((r) => ({ ...r, headline: null, score: 0 })));
+  return toResults(rows.map((r) => ({ ...r, headline: null, score: 0 })));
 }
 
 // nearest neighbours by the document's own stored vector — no provider call
@@ -172,7 +152,7 @@ export async function findSimilar(publicId: string, limit = 5): Promise<SearchRe
   const hits = (
     await db.execute(sql`
       SELECT d2.id, d2.public_id, d2.name, d2.original_filename, d2.source_ext,
-        d2.thumbnail_key, d2.storage_provider, d2.reviewed_at IS NOT NULL AS reviewed,
+        d2.reviewed_at IS NOT NULL AS reviewed,
         NULL AS headline, 0::float AS score
       FROM documents d1
       JOIN documents d2 ON d2.id <> d1.id AND d2.embedding IS NOT NULL
@@ -181,5 +161,5 @@ export async function findSimilar(publicId: string, limit = 5): Promise<SearchRe
       LIMIT ${limit}
     `)
   ).rows as unknown as RawHit[];
-  return withThumbs(hits);
+  return toResults(hits);
 }

@@ -7,7 +7,8 @@ import { jsonHeaders } from "@/components/settings/ui";
 type Item = { publicId: string; name: string };
 const KINDS = [
   { kind: "types", title: "Document types", hint: "Passport, Receipt, Invoice…" },
-  { kind: "categories", title: "Categories", hint: "Identity, Finance, Household…" },
+  { kind: "categories", title: "Categories", hint: "Identity, Finance, Household… (a document can have several)" },
+  { kind: "users", title: "Document users", hint: "People a document belongs to or is for; also reminder recipients." },
   { kind: "tags", title: "Tags", hint: "Lowercase keywords; unused tags are pruned weekly." },
 ] as const;
 

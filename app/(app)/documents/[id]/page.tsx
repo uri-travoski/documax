@@ -4,17 +4,17 @@ import {
   Circle,
   CircleNotch,
   DownloadSimple,
-  File,
   MinusCircle,
   WarningCircle,
 } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ApproveButton, DeleteButton, RetryButton } from "@/components/detail-actions";
+import { ApproveButton, DeleteButton, ReprocessButton } from "@/components/detail-actions";
+import { FileTypeIcon } from "@/components/file-type-icon";
 import { MetaCard } from "@/components/meta-card";
 import { requireUser } from "@/lib/auth/guards";
-import { loadDocDetail, listCategories, type Stage } from "@/lib/documents/detail";
-import { listDocumentTypes } from "@/lib/documents/list";
+import { loadDocDetail, listCategories, listOwners, type Stage } from "@/lib/documents/detail";
+import { amountLabelFor, listDocumentTypes } from "@/lib/documents/list";
 import { findSimilar } from "@/lib/search";
 
 export const metadata = { title: "Document — DocuMax" };
@@ -32,9 +32,10 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
   const { id } = await params;
   const doc = await loadDocDetail(id);
   if (!doc) notFound();
-  const [types, categories, similar] = await Promise.all([
+  const [types, categories, owners, similar] = await Promise.all([
     listDocumentTypes(),
     listCategories(),
+    listOwners(),
     findSimilar(id, 5),
   ]);
 
@@ -45,16 +46,23 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
           <CaretLeft size={14} />
           Back
         </Link>
-        <h1 className="min-w-0 truncate font-display text-lg font-semibold text-ink">{doc.title}</h1>
+        <h1 className="min-w-0 truncate font-display text-lg font-semibold text-ink">
+          {doc.title}
+          {amountLabelFor(doc.amount, doc.currency) && (
+            <span className="text-ink-secondary"> ({amountLabelFor(doc.amount, doc.currency)})</span>
+          )}
+        </h1>
         <span className="text-sm text-ink-muted only-desktop">
           {doc.originalFilename} · {doc.sizeLabel}
         </span>
-        <span className="ml-auto flex items-center gap-2">
+        <span className="ml-auto flex flex-wrap items-center gap-2">
           {doc.reviewed ? (
             <span className="chip chip--valid">{doc.reviewedLabel}</span>
           ) : (
             <ApproveButton publicId={doc.publicId} />
           )}
+          <ReprocessButton publicId={doc.publicId} />
+          {user.role === "admin" && <DeleteButton publicId={doc.publicId} />}
         </span>
       </div>
 
@@ -80,9 +88,8 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
                 <iframe src={doc.fileUrl} title={`Preview of ${doc.title}`} />
               ) : (
                 <div className="sheet">
-                  <span className="flex flex-col items-center gap-2">
-                    <File size={28} />
-                    <span className="font-mono text-sm uppercase">{doc.sourceExt ?? "file"}</span>
+                  <span className="flex flex-col items-center gap-3">
+                    <FileTypeIcon ext={doc.sourceExt} className="h-24 w-auto" />
                     <span className="text-sm">No inline preview — download to view</span>
                   </span>
                 </div>
@@ -106,12 +113,11 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
         </div>
 
         <div className="flex flex-col gap-6">
-          <MetaCard doc={doc} types={types} categories={categories} />
+          <MetaCard doc={doc} types={types} categories={categories} owners={owners} />
 
           <div className="card card--pad">
             <div className="section-title">
               <span className="eyebrow">Pipeline</span>
-              {doc.canRetry && <RetryButton publicId={doc.publicId} />}
             </div>
             <div className="pipeline">
               {doc.stages.map((stage) => (
@@ -177,11 +183,6 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
             </div>
           )}
 
-          {user.role === "admin" && (
-            <div className="flex justify-end">
-              <DeleteButton publicId={doc.publicId} />
-            </div>
-          )}
         </div>
       </div>
     </>

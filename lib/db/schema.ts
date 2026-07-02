@@ -28,6 +28,7 @@ const tsvector = customType<{ data: string }>({
 
 export const roleEnum = pgEnum("role", ["admin", "user", "api_user"]);
 export const channelEnum = pgEnum("channel", ["web", "email", "telegram"]);
+export const ruleMatchEnum = pgEnum("rule_match", ["all", "any"]);
 export const processingStatusEnum = pgEnum("processing_status", [
   "ingesting",
   "unprocessed",
@@ -83,10 +84,12 @@ export const apiKeys = pgTable("api_keys", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// "Document users" in the UI — people a document belongs to / is for; also the
+// reminder recipients. Name is unique so it can be managed as a taxonomy list.
 export const owners = pgTable("owners", {
   id: serial("id").primaryKey(),
   publicId: uuid("public_id").notNull().unique().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
+  name: text("name").notNull().unique(),
   email: text("email"),
   telegramId: text("telegram_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -155,7 +158,6 @@ export const documents = pgTable(
     sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
     storageProvider: text("storage_provider").notNull(),
     storageKey: text("storage_key").notNull(),
-    thumbnailKey: text("thumbnail_key"),
     extractionMethod: extractionMethodEnum("extraction_method"),
     processingStatus: processingStatusEnum("processing_status")
       .notNull()
@@ -165,6 +167,9 @@ export const documents = pgTable(
       .notNull()
       .default("current"),
     name: text("name"),
+    vendor: text("vendor"), // AI-extracted, user-editable (e.g. "Woolworths")
+    rulesAppliedAt: timestamp("rules_applied_at", { withTimezone: true }),
+    appliedRules: jsonb("applied_rules"), // string[] snapshot of rule names that fired
     aiSummary: text("ai_summary"),
     aiConfidence: integer("ai_confidence"),
     aiProviderId: integer("ai_provider_id").references(() => aiProviders.id, {
@@ -281,6 +286,21 @@ export const ingestionEvents = pgTable(
 export const settings = pgTable("settings", {
   section: text("section").primaryKey(),
   data: jsonb("data").notNull().default(sql`'{}'::jsonb`),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Post-AI automation. conditions/actions are validated JSON shapes (lib/rules).
+export const rules = pgTable("rules", {
+  id: serial("id").primaryKey(),
+  publicId: uuid("public_id").notNull().unique().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  matchLogic: ruleMatchEnum("match_logic").notNull().default("all"),
+  conditions: jsonb("conditions").notNull().default(sql`'[]'::jsonb`),
+  actions: jsonb("actions").notNull().default(sql`'[]'::jsonb`),
+  hitCount: integer("hit_count").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -4,3 +4,7 @@ dist/
 .env
 *.tsbuildinfo
 .DS_Store
+
+# design review artifacts (generated)
+icon-colors-*.png
+icons.png

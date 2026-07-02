@@ -1,9 +1,10 @@
 "use client";
 
-import { MagnifyingGlass } from "@phosphor-icons/react";
+import { Funnel, MagnifyingGlass } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { OPEN_PALETTE_EVENT } from "@/components/command-palette";
+import { TOGGLE_FILTER_EVENT } from "@/components/filter-panel";
 
 const TABS = [
   { href: "/inbox", label: "Inbox", countKey: "inbox" as const },
@@ -48,6 +49,14 @@ export function TabStrip({ counts }: { counts: { inbox: number; expiring: number
           onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
         >
           <MagnifyingGlass size={16} />
+        </button>
+        <button
+          className="btn btn--sm"
+          style={{ color: "var(--color-header-fg)", background: "var(--color-header-field)" }}
+          aria-label="Filter documents"
+          onClick={() => window.dispatchEvent(new Event(TOGGLE_FILTER_EVENT))}
+        >
+          <Funnel size={18} />
         </button>
       </div>
     </nav>

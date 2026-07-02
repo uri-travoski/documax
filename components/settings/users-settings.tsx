@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useDialog } from "@/components/dialog";
 import { FormRow, jsonHeaders, SaveButton, useSave } from "@/components/settings/ui";
 
 type User = { publicId: string; name: string; email: string; role: string };
 
 export function UsersSettings({ selfPublicId }: { selfPublicId: string }) {
+  const { confirm, promptText } = useDialog();
   const [users, setUsers] = useState<User[]>([]);
   const [form, setForm] = useState({ name: "", email: "", password: "", role: "user" });
   const [rowError, setRowError] = useState<string | null>(null);
@@ -46,8 +48,8 @@ export function UsersSettings({ selfPublicId }: { selfPublicId: string }) {
           </select>
           <button
             className="btn btn--secondary btn--sm"
-            onClick={() => {
-              const pw = window.prompt(`New password for ${u.name} (min 8 chars):`);
+            onClick={async () => {
+              const pw = await promptText({ title: `New password for ${u.name}`, message: "At least 8 characters.", inputType: "password", placeholder: "New password", confirmLabel: "Set password" });
               if (pw) act(u.publicId, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ password: pw }) });
             }}
           >
@@ -56,10 +58,9 @@ export function UsersSettings({ selfPublicId }: { selfPublicId: string }) {
           <button
             className="btn btn--danger btn--sm"
             disabled={u.publicId === selfPublicId}
-            onClick={() => {
-              if (window.confirm(`Delete ${u.name}? Their approvals stay; their login goes.`)) {
-                act(u.publicId, { method: "DELETE" });
-              }
+            onClick={async () => {
+              const ok = await confirm({ title: `Delete ${u.name}?`, message: "Their login is removed; documents they approved stay.", confirmLabel: "Delete", danger: true });
+              if (ok) act(u.publicId, { method: "DELETE" });
             }}
           >
             Delete

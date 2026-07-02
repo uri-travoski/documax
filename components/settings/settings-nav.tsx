@@ -3,6 +3,7 @@
 import {
   ChatCircleDots,
   EnvelopeSimple,
+  Lightning,
   Robot,
   SlidersHorizontal,
   Tag,
@@ -17,6 +18,7 @@ const SECTIONS = [
   { href: "/settings/mail", label: "Mail", icon: EnvelopeSimple, admin: true },
   { href: "/settings/telegram", label: "Telegram", icon: ChatCircleDots, admin: true },
   { href: "/settings/taxonomy", label: "Taxonomy", icon: Tag, admin: false },
+  { href: "/settings/rules", label: "Rules", icon: Lightning, admin: true },
   { href: "/settings/users", label: "Users", icon: UsersThree, admin: true },
   { href: "/settings/preferences", label: "Preferences", icon: SlidersHorizontal, admin: false },
   { href: "/settings/account", label: "Account", icon: UserCircle, admin: false },

@@ -2,33 +2,53 @@
 import { and, count, desc, asc, eq, gte, inArray, isNull, isNotNull, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
-  documentOwners,
+  categories,
+  documentCategories,
   documents,
   documentTypeLinks,
   documentTypes,
   ingestionEvents,
-  owners,
 } from "@/lib/db/schema";
 import { getSection } from "@/lib/settings";
-import { getDriverForProvider } from "@/lib/storage";
 
-export type ChipKind = "valid" | "new" | "processing" | "expiring" | "failed";
+export type StatusTone = "processing" | "processed" | "rules" | "failed" | "expired" | "muted";
 
 export type DocRowDto = {
   publicId: string;
   title: string;
+  amountLabel: string | null;
   typeName: string | null;
-  ownerName: string | null;
+  categoryNames: string[];
   channel: string | null;
   ext: string | null;
-  thumbUrl: string | null;
-  chip: { kind: ChipKind; label: string };
+  status: { label: string; tone: StatusTone };
+  confidence: number | null;
   data: { k: string; v: string; accent?: boolean }[];
   group: string;
 };
 
+const CURRENCY_SYMBOL: Record<string, string> = {
+  AUD: "$", USD: "$", NZD: "$", CAD: "$", SGD: "$", HKD: "$",
+  EUR: "€", GBP: "£", JPY: "¥", CNY: "¥", INR: "₹",
+};
+export function amountLabelFor(amount: string | null, currency: string | null): string | null {
+  if (!amount) return null;
+  const sym = currency ? (CURRENCY_SYMBOL[currency] ?? `${currency} `) : "$";
+  return `${sym}${amount}`;
+}
+
 export type Tab = "inbox" | "all" | "expiring";
-export type ListFilters = { lifecycle?: string; typeId?: number };
+export type ListFilters = {
+  lifecycle?: string;
+  types?: string[];
+  categories?: string[];
+  users?: string[];
+  vendor?: string;
+  amountMin?: number;
+  amountMax?: number;
+  dateFrom?: string;
+  dateTo?: string;
+};
 
 const EXPIRING_HORIZON_DAYS = 60;
 const PAGE_SIZE = 100;
@@ -53,37 +73,35 @@ function daysBetween(from: string, to: string): number {
   );
 }
 
-function chipFor(doc: typeof documents.$inferSelect, today: string): { kind: ChipKind; label: string } {
+// Status is coloured TEXT (not a chip). "Needs review" is intentionally not a
+// status — it's the default for every inbox document. ("Rules applied" is
+// reserved for the post-v1 rules engine and never fires yet.)
+function statusTextFor(doc: typeof documents.$inferSelect): { label: string; tone: StatusTone } {
+  const ruled = doc.rulesAppliedAt != null;
   if (doc.processingStatus === "failed_ai" || doc.processingStatus === "failed_ingestion") {
-    return { kind: "failed", label: "Failed" };
+    return { label: ruled ? "Failed + Rules applied" : "Failed", tone: "failed" };
   }
-  if (doc.processingStatus !== "ai_processed") return { kind: "processing", label: "Processing" };
-  if (doc.lifecycleStatus === "expired") return { kind: "failed", label: "Expired" };
-  if (doc.lifecycleStatus === "archived") return { kind: "new", label: "Archived" };
-  if (doc.lifecycleStatus === "voided") return { kind: "new", label: "Voided" };
-  if (!doc.reviewedAt) return { kind: "new", label: "Needs review" };
-  if (doc.expiryDate) {
-    const days = daysBetween(today, doc.expiryDate);
-    if (days >= 0 && days <= 30) {
-      return { kind: "expiring", label: days === 0 ? "Expires today" : `Expires in ${days}d` };
-    }
-  }
-  return { kind: "valid", label: "Valid" };
+  if (doc.processingStatus !== "ai_processed") return { label: "Processing", tone: "processing" };
+  if (doc.lifecycleStatus === "expired") return { label: "Expired", tone: "expired" };
+  if (doc.lifecycleStatus === "archived") return { label: "Archived", tone: "muted" };
+  if (doc.lifecycleStatus === "voided") return { label: "Voided", tone: "muted" };
+  if (ruled) return { label: "Rules applied", tone: "rules" };
+  return { label: "Processed", tone: "processed" };
 }
 
-function datastripFor(doc: typeof documents.$inferSelect, typeName: string | null, today: string) {
+// The right-hand strip shows DATES only. Inbox shows the document date only;
+// All Documents / Expiring also show the expiry date (highlighted) when set.
+function datastripFor(doc: typeof documents.$inferSelect, tab: Tab, today: string) {
   const cols: { k: string; v: string; accent?: boolean }[] = [];
-  if (doc.expiryDate) {
+  if (tab !== "inbox" && doc.expiryDate) {
     cols.push({
       k: "expires",
       v: doc.expiryDate,
       accent: daysBetween(today, doc.expiryDate) <= 30,
     });
   }
-  if (doc.amount) cols.push({ k: "amount", v: `${doc.currency ?? ""} ${doc.amount}`.trim() });
-  if (cols.length < 2 && doc.documentDate) cols.push({ k: "date", v: doc.documentDate });
-  if (cols.length < 2 && typeName) cols.push({ k: "type", v: typeName });
-  return cols.slice(0, 2);
+  if (doc.documentDate) cols.push({ k: "date", v: doc.documentDate });
+  return cols;
 }
 
 function groupLabel(createdAt: Date, today: string, tz: string): string {
@@ -96,6 +114,14 @@ function groupLabel(createdAt: Date, today: string, tz: string): string {
     month: "short",
     year: "numeric",
   }).format(createdAt);
+}
+
+// EXISTS subquery: document is linked to any of the given names in a
+// link-table + taxonomy-table pair (case-insensitive).
+function linkedToAny(linkCol: string, linkTable: string, taxTable: string, names: string[]) {
+  const inList = sql.join(names.map((n) => sql`${n.toLowerCase()}`), sql`, `);
+  return sql`EXISTS (SELECT 1 FROM ${sql.raw(linkTable)} lk JOIN ${sql.raw(taxTable)} tx ON tx.id = lk.${sql.raw(linkCol)}
+    WHERE lk.document_id = ${documents.id} AND lower(tx.name) IN (${inList}))`;
 }
 
 function tabWhere(tab: Tab, today: string, filters: ListFilters = {}) {
@@ -116,6 +142,15 @@ function tabWhere(tab: Tab, today: string, filters: ListFilters = {}) {
       lte(documents.expiryDate, plusDays(today, EXPIRING_HORIZON_DAYS)),
     );
   }
+  // metadata filters (apply on any tab)
+  if (filters.vendor) conds.push(sql`${documents.vendor} ILIKE ${"%" + filters.vendor + "%"}`);
+  if (filters.amountMin != null) conds.push(sql`${documents.amount} >= ${filters.amountMin}`);
+  if (filters.amountMax != null) conds.push(sql`${documents.amount} <= ${filters.amountMax}`);
+  if (filters.dateFrom) conds.push(gte(documents.documentDate, filters.dateFrom));
+  if (filters.dateTo) conds.push(lte(documents.documentDate, filters.dateTo));
+  if (filters.types?.length) conds.push(linkedToAny("type_id", "document_type_links", "document_types", filters.types));
+  if (filters.categories?.length) conds.push(linkedToAny("category_id", "document_categories", "categories", filters.categories));
+  if (filters.users?.length) conds.push(linkedToAny("owner_id", "document_owners", "owners", filters.users));
   return and(...conds);
 }
 
@@ -135,7 +170,7 @@ export async function listDocuments(tab: Tab, filters: ListFilters = {}): Promis
   const tz = await timezone();
   const today = ymd(new Date(), tz);
 
-  let rows = await db
+  const rows = await db
     .select()
     .from(documents)
     .where(tabWhere(tab, today, filters))
@@ -145,21 +180,18 @@ export async function listDocuments(tab: Tab, filters: ListFilters = {}): Promis
   const ids = rows.map((r) => r.id);
   const typeLinks = ids.length
     ? await db
-        .select({ documentId: documentTypeLinks.documentId, name: documentTypes.name, typeId: documentTypes.id })
+        .select({ documentId: documentTypeLinks.documentId, name: documentTypes.name })
         .from(documentTypeLinks)
         .innerJoin(documentTypes, eq(documentTypeLinks.typeId, documentTypes.id))
         .where(inArray(documentTypeLinks.documentId, ids))
     : [];
-  if (filters.typeId) {
-    const allowed = new Set(typeLinks.filter((l) => l.typeId === filters.typeId).map((l) => l.documentId));
-    rows = rows.filter((r) => allowed.has(r.id));
-  }
-  const ownerLinks = ids.length
+  const categoryLinks = ids.length
     ? await db
-        .select({ documentId: documentOwners.documentId, name: owners.name })
-        .from(documentOwners)
-        .innerJoin(owners, eq(documentOwners.ownerId, owners.id))
-        .where(inArray(documentOwners.documentId, ids))
+        .select({ documentId: documentCategories.documentId, name: categories.name })
+        .from(documentCategories)
+        .innerJoin(categories, eq(documentCategories.categoryId, categories.id))
+        .where(inArray(documentCategories.documentId, ids))
+        .orderBy(asc(categories.name))
     : [];
   const channels = ids.length
     ? await db
@@ -173,33 +205,24 @@ export async function listDocuments(tab: Tab, filters: ListFilters = {}): Promis
     : [];
 
   const typeByDoc = new Map(typeLinks.map((l) => [l.documentId, l.name]));
-  const ownerByDoc = new Map(ownerLinks.map((l) => [l.documentId, l.name]));
+  const catsByDoc = new Map<number, string[]>();
+  for (const l of categoryLinks) catsByDoc.set(l.documentId, [...(catsByDoc.get(l.documentId) ?? []), l.name]);
   const channelByDoc = new Map(channels.map((c) => [c.documentId, c.channel]));
 
-  return Promise.all(
-    rows.map(async (doc) => {
-      let thumbUrl: string | null = null;
-      if (doc.thumbnailKey) {
-        try {
-          const driver = await getDriverForProvider(doc.storageProvider);
-          thumbUrl = await driver.getSignedUrl(doc.thumbnailKey, { ttlSeconds: 600, mime: "image/webp" });
-        } catch {
-          thumbUrl = null; // tile fallback
-        }
-      }
-      const typeName = typeByDoc.get(doc.id) ?? null;
-      return {
-        publicId: doc.publicId,
-        title: doc.name ?? doc.originalFilename,
-        typeName,
-        ownerName: ownerByDoc.get(doc.id) ?? null,
-        channel: channelByDoc.get(doc.id) ?? null,
-        ext: doc.sourceExt,
-        thumbUrl,
-        chip: chipFor(doc, today),
-        data: datastripFor(doc, typeName, today),
-        group: groupLabel(doc.createdAt, today, tz),
-      };
-    }),
-  );
+  return rows.map((doc) => {
+    const typeName = typeByDoc.get(doc.id) ?? null;
+    return {
+      publicId: doc.publicId,
+      title: doc.name ?? doc.originalFilename,
+      amountLabel: amountLabelFor(doc.amount, doc.currency),
+      typeName,
+      categoryNames: catsByDoc.get(doc.id) ?? [],
+      channel: channelByDoc.get(doc.id) ?? null,
+      ext: doc.sourceExt,
+      status: statusTextFor(doc),
+      confidence: doc.aiConfidence,
+      data: datastripFor(doc, tab, today),
+      group: groupLabel(doc.createdAt, today, tz),
+    };
+  });
 }

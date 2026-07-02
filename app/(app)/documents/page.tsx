@@ -1,55 +1,49 @@
 import { Files } from "@phosphor-icons/react/dist/ssr";
 import { DocList } from "@/components/doc-list";
+import { LiveRefresh } from "@/components/live-refresh";
 import { EmptyState } from "@/components/states";
-import { listDocuments, listDocumentTypes } from "@/lib/documents/list";
+import { listDocuments, type ListFilters } from "@/lib/documents/list";
 
 export const metadata = { title: "All Documents — DocuMax" };
 
-const LIFECYCLES = ["current", "expired", "archived", "voided"];
+type SP = Record<string, string | string[] | undefined>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+const many = (v: string | string[] | undefined) =>
+  (one(v) ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
-export default async function AllDocumentsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ lifecycle?: string; type?: string }>;
-}) {
-  const params = await searchParams;
-  const types = await listDocumentTypes();
-  const typeId = params.type ? types.find((t) => String(t.id) === params.type)?.id : undefined;
-  const rows = await listDocuments("all", { lifecycle: params.lifecycle, typeId });
-  const filtered = Boolean(params.lifecycle || typeId);
+export default async function AllDocumentsPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const p = await searchParams;
+  const filters: ListFilters = {
+    types: many(p.types),
+    categories: many(p.categories),
+    users: many(p.users),
+    vendor: one(p.vendor) || undefined,
+    amountMin: one(p.amountMin) ? Number(one(p.amountMin)) : undefined,
+    amountMax: one(p.amountMax) ? Number(one(p.amountMax)) : undefined,
+    dateFrom: one(p.dateFrom) || undefined,
+    dateTo: one(p.dateTo) || undefined,
+  };
+  const active =
+    filters.types!.length || filters.categories!.length || filters.users!.length ||
+    filters.vendor || filters.amountMin != null || filters.amountMax != null ||
+    filters.dateFrom || filters.dateTo;
+
+  const rows = await listDocuments("all", filters);
 
   return (
     <>
-      <form className="mb-4 flex flex-wrap items-end gap-3" method="get">
-        <div className="field">
-          <label className="label" htmlFor="lifecycle">Lifecycle</label>
-          <select className="select w-40" id="lifecycle" name="lifecycle" defaultValue={params.lifecycle ?? ""}>
-            <option value="">All</option>
-            {LIFECYCLES.map((l) => (
-              <option key={l} value={l}>{l[0].toUpperCase() + l.slice(1)}</option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label className="label" htmlFor="type">Type</label>
-          <select className="select w-48" id="type" name="type" defaultValue={params.type ?? ""}>
-            <option value="">All</option>
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
-          </select>
-        </div>
-        <button className="btn btn--secondary" type="submit">Apply</button>
-        {filtered && <a className="btn btn--ghost" href="/documents">Clear</a>}
-      </form>
+      <LiveRefresh />
       {rows.length === 0 ? (
-        <EmptyState icon={<Files size={26} />} title={filtered ? "No matches" : "No documents yet"}>
-          {filtered
-            ? "Nothing in your library matches these filters."
+        <EmptyState icon={<Files size={26} />} title={active ? "No matches" : "No documents yet"}>
+          {active
+            ? "Nothing in your library matches these filters. Adjust or clear them from the filter panel."
             : "Approve documents from the Inbox and they build your searchable library here."}
         </EmptyState>
       ) : (
-        <DocList rows={rows} countLabel={`${rows.length} document${rows.length === 1 ? "" : "s"}`} />
+        <DocList
+          rows={rows}
+          countLabel={`${rows.length} document${rows.length === 1 ? "" : "s"}${active ? " matching filters" : ""}`}
+        />
       )}
     </>
   );

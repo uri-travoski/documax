@@ -1,32 +1,19 @@
 "use client";
 
-import { Check, Envelope, File, PaperPlaneTilt, UploadSimple } from "@phosphor-icons/react";
+import { ArrowClockwise, Check, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useDialog } from "@/components/dialog";
+import { DocThumb } from "@/components/doc-thumb";
+import { EmailIcon, TelegramIcon, UploadIcon } from "@/components/icons";
 import type { DocRowDto } from "@/lib/documents/list";
 
 function ChannelIcon({ channel }: { channel: string | null }) {
-  if (channel === "email") return <Envelope size={13} />;
-  if (channel === "telegram") return <PaperPlaneTilt size={13} />;
-  if (channel === "web") return <UploadSimple size={13} />;
+  if (channel === "email") return <EmailIcon size={14} />;
+  if (channel === "telegram") return <TelegramIcon size={13} />;
+  if (channel === "web") return <UploadIcon size={14} />;
   return null;
-}
-
-function Thumb({ row }: { row: DocRowDto }) {
-  return (
-    <span className="doc-thumb">
-      {row.thumbUrl ? (
-        // signed URL, short TTL — plain img, not next/image
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={row.thumbUrl} alt="" loading="lazy" />
-      ) : row.ext ? (
-        <span className="ext">{row.ext}</span>
-      ) : (
-        <File size={18} />
-      )}
-    </span>
-  );
 }
 
 function Row({
@@ -35,6 +22,9 @@ function Row({
   onToggle,
   approvable,
   onApprove,
+  canDelete,
+  onDelete,
+  showConfidence,
   busy,
 }: {
   row: DocRowDto;
@@ -42,6 +32,9 @@ function Row({
   onToggle: () => void;
   approvable: boolean;
   onApprove: () => void;
+  canDelete: boolean;
+  onDelete: () => void;
+  showConfidence: boolean;
   busy: boolean;
 }) {
   return (
@@ -54,21 +47,26 @@ function Row({
       >
         <Check size={13} weight="bold" />
       </button>
-      <Thumb row={row} />
+      <DocThumb ext={row.ext} />
       <span className="doc-main">
         <Link className="doc-title hover:underline" href={`/documents/${row.publicId}`}>
           {row.title}
+          {row.amountLabel && <span className="doc-amount"> ({row.amountLabel})</span>}
         </Link>
         <span className="doc-sub">
           {row.typeName && <span>{row.typeName}</span>}
-          {row.typeName && (row.ownerName || row.channel) && <span>·</span>}
-          {row.ownerName && (
-            <span className="person">
-              <span className="av">{row.ownerName[0]?.toUpperCase()}</span>
-              {row.ownerName}
+          {row.typeName && row.categoryNames.length > 0 && <span>·</span>}
+          {row.categoryNames.length > 0 && (
+            <span>
+              {row.categoryNames.slice(0, 2).join(", ")}
+              {row.categoryNames.length > 2 && (
+                <span className="cat-more" title={row.categoryNames.slice(2).join(", ")}>
+                  {row.categoryNames.length - 2}+
+                </span>
+              )}
             </span>
           )}
-          {row.ownerName && row.channel && <span>·</span>}
+          {(row.typeName || row.categoryNames.length > 0) && row.channel && <span className="vsep" aria-hidden />}
           {row.channel && (
             <span className="src">
               <ChannelIcon channel={row.channel} />
@@ -86,13 +84,31 @@ function Row({
             </span>
           ))}
         </span>
-        <span className={`chip chip--${row.chip.kind}`}>
-          {row.chip.kind === "processing" && <span className="dot" />}
-          {row.chip.label}
+        <span className="doc-statuscol">
+          <span className={`doc-status doc-status--${row.status.tone}`}>{row.status.label}</span>
+          {showConfidence && row.confidence != null && (
+            <span
+              className={`chip ${row.confidence >= 70 ? "chip--valid" : "chip--expiring"}`}
+              title="AI's confidence in processing this document"
+            >
+              {row.confidence}%
+            </span>
+          )}
         </span>
         {approvable && (
           <button className="btn btn--secondary btn--sm" onClick={onApprove} disabled={busy}>
             Approve
+          </button>
+        )}
+        {canDelete && (
+          <button
+            className="btn btn--danger btn--sm btn--icononly"
+            onClick={onDelete}
+            disabled={busy}
+            aria-label={`Delete ${row.title}`}
+            title="Delete"
+          >
+            <Trash size={15} />
           </button>
         )}
       </span>
@@ -104,14 +120,19 @@ export function DocList({
   rows,
   grouped = false,
   approvable = false,
+  canDelete = false,
+  showConfidence = false,
   countLabel,
 }: {
   rows: DocRowDto[];
   grouped?: boolean;
   approvable?: boolean;
+  canDelete?: boolean;
+  showConfidence?: boolean;
   countLabel: string;
 }) {
   const router = useRouter();
+  const { confirm } = useDialog();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
@@ -124,8 +145,53 @@ export function DocList({
     });
 
   async function approve(ids: string[]) {
+    const many = ids.length > 1;
+    const ok = await confirm({
+      title: many ? `Approve ${ids.length} documents?` : "Approve this document?",
+      message: `${many ? "They" : "It"} will move from the Inbox into your library.`,
+      confirmLabel: "Approve",
+    });
+    if (!ok) return;
     setBusy(true);
     await fetch("/api/documents/approve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ publicIds: ids }),
+    });
+    setSelected(new Set());
+    setBusy(false);
+    router.refresh();
+  }
+
+  async function remove(ids: string[]) {
+    const many = ids.length > 1;
+    const ok = await confirm({
+      title: many ? `Delete ${ids.length} documents?` : "Delete this document?",
+      message: `This permanently deletes ${many ? "them and their files" : "it and its file"}. This action is irreversible.`,
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    await fetch("/api/documents/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ publicIds: ids }),
+    });
+    setSelected(new Set());
+    setBusy(false);
+    router.refresh();
+  }
+
+  async function reprocess(ids: string[]) {
+    const ok = await confirm({
+      title: `Reprocess ${ids.length} document${ids.length > 1 ? "s" : ""}?`,
+      message: "This re-runs extraction, AI classification and rules.",
+      confirmLabel: "Reprocess",
+    });
+    if (!ok) return;
+    setBusy(true);
+    await fetch("/api/documents/reprocess", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ publicIds: ids }),
@@ -151,6 +217,18 @@ export function DocList({
                 Approve selected
               </button>
             )}
+            {approvable && (
+              <button className="btn btn--secondary btn--sm" disabled={busy} onClick={() => reprocess([...selected])}>
+                <ArrowClockwise size={15} />
+                Reprocess
+              </button>
+            )}
+            {canDelete && (
+              <button className="btn btn--danger btn--sm" disabled={busy} onClick={() => remove([...selected])}>
+                <Trash size={15} />
+                Delete selected
+              </button>
+            )}
             <button className="btn btn--ghost btn--sm" onClick={() => setSelected(new Set())}>
               Clear
             </button>
@@ -169,6 +247,9 @@ export function DocList({
                 onToggle={() => toggle(row.publicId)}
                 approvable={approvable}
                 onApprove={() => approve([row.publicId])}
+                canDelete={canDelete}
+                onDelete={() => remove([row.publicId])}
+                showConfidence={showConfidence}
                 busy={busy}
               />
             ))}
