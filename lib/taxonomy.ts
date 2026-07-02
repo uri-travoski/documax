@@ -16,7 +16,7 @@ import {
   tags,
 } from "./db/schema";
 
-async function matchOrCreateTag(name: string): Promise<number> {
+export async function matchOrCreateTag(name: string): Promise<number> {
   const found = await db
     .select({ id: tags.id })
     .from(tags)
@@ -47,6 +47,29 @@ async function matchByName(
     .where(sql`lower(${table.name}) = ${name.toLowerCase()}`)
     .limit(1);
   return rows[0]?.id ?? null;
+}
+
+// human edits from the detail page: replace semantics
+export async function replaceTags(documentId: number, names: string[]): Promise<void> {
+  await db.delete(documentTags).where(eq(documentTags.documentId, documentId));
+  for (const name of names) {
+    const tagId = await matchOrCreateTag(name);
+    await db.insert(documentTags).values({ documentId, tagId }).onConflictDoNothing();
+  }
+}
+
+export async function replaceTypeLink(documentId: number, typeId: number | null): Promise<void> {
+  await db.delete(documentTypeLinks).where(eq(documentTypeLinks.documentId, documentId));
+  if (typeId) {
+    await db.insert(documentTypeLinks).values({ documentId, typeId }).onConflictDoNothing();
+  }
+}
+
+export async function replaceCategoryLink(documentId: number, categoryId: number | null): Promise<void> {
+  await db.delete(documentCategories).where(eq(documentCategories.documentId, documentId));
+  if (categoryId) {
+    await db.insert(documentCategories).values({ documentId, categoryId }).onConflictDoNothing();
+  }
 }
 
 export async function linkTaxonomy(documentId: number, c: Classification): Promise<void> {

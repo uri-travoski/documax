@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Envelope, File, PaperPlaneTilt, UploadSimple } from "@phosphor-icons/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { DocRowDto } from "@/lib/documents/list";
@@ -55,7 +56,9 @@ function Row({
       </button>
       <Thumb row={row} />
       <span className="doc-main">
-        <span className="doc-title">{row.title}</span>
+        <Link className="doc-title hover:underline" href={`/documents/${row.publicId}`}>
+          {row.title}
+        </Link>
         <span className="doc-sub">
           {row.typeName && <span>{row.typeName}</span>}
           {row.typeName && (row.ownerName || row.channel) && <span>·</span>}

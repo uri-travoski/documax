@@ -29,6 +29,14 @@ export async function enqueueReembed(): Promise<void> {
   await reembedQueue.add(REEMBED_QUEUE, {}, { jobId: "reembed", removeOnComplete: 10, removeOnFail: 10 });
 }
 
+// retry after failure: the old job (in the failed set) blocks re-adding the
+// same jobId, so remove it first
+export async function requeueProcessDocument(documentId: number): Promise<void> {
+  const existing = await processQueue().getJob(`doc-${documentId}`);
+  if (existing) await existing.remove().catch(() => {});
+  await enqueueProcessDocument(documentId);
+}
+
 export async function enqueueProcessDocument(documentId: number): Promise<void> {
   await processQueue().add(
     PROCESS_QUEUE,
