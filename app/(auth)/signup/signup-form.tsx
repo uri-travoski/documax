@@ -24,7 +24,7 @@ export function SignupForm() {
       }),
     }).catch(() => null);
     if (res?.ok) {
-      router.push("/");
+      router.push("/onboarding");
       router.refresh();
       return;
     }

@@ -1,6 +1,7 @@
 "use client";
 
-import { List, Moon, SignOut, Sun, UploadSimple } from "@phosphor-icons/react";
+import { Gear, List, Moon, SignOut, Sun, UploadSimple } from "@phosphor-icons/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand";
@@ -67,6 +68,10 @@ export function TopBar() {
           </button>
           {menuOpen && (
             <div className="menu">
+              <Link className="menu-item" href="/settings" onClick={() => setMenuOpen(false)}>
+                <Gear size={16} />
+                Settings
+              </Link>
               <ThemeItem />
               <div className="menu-sep" />
               <button
