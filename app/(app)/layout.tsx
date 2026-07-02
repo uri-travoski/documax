@@ -1,3 +1,4 @@
+import { CommandPalette } from "@/components/command-palette";
 import { TabStrip } from "@/components/tab-strip";
 import { TopBar } from "@/components/topbar";
 import { requireUser } from "@/lib/auth/guards";
@@ -8,6 +9,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const counts = await tabCounts();
   return (
     <div className="app">
+      <CommandPalette />
       <TopBar />
       <TabStrip counts={counts} />
       <main className="content">

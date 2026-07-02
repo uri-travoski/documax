@@ -15,6 +15,7 @@ import { MetaCard } from "@/components/meta-card";
 import { requireUser } from "@/lib/auth/guards";
 import { loadDocDetail, listCategories, type Stage } from "@/lib/documents/detail";
 import { listDocumentTypes } from "@/lib/documents/list";
+import { findSimilar } from "@/lib/search";
 
 export const metadata = { title: "Document — DocuMax" };
 
@@ -31,7 +32,11 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
   const { id } = await params;
   const doc = await loadDocDetail(id);
   if (!doc) notFound();
-  const [types, categories] = await Promise.all([listDocumentTypes(), listCategories()]);
+  const [types, categories, similar] = await Promise.all([
+    listDocumentTypes(),
+    listCategories(),
+    findSimilar(id, 5),
+  ]);
 
   return (
     <>
@@ -153,6 +158,24 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
               </div>
             )}
           </div>
+
+          {similar.length > 0 && (
+            <div className="card card--pad">
+              <div className="section-title"><span className="eyebrow">Similar documents</span></div>
+              <div className="flex flex-col">
+                {similar.map((s) => (
+                  <Link
+                    key={s.publicId}
+                    className="field-row items-center hover:underline"
+                    href={`/documents/${s.publicId}`}
+                  >
+                    <span className="field-key font-mono uppercase">{s.ext ?? "file"}</span>
+                    <span className="field-val">{s.title}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
 
           {user.role === "admin" && (
             <div className="flex justify-end">
