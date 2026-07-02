@@ -4,10 +4,16 @@ import { Queue, Worker } from "bullmq";
 import { connection, PROCESS_QUEUE, REEMBED_QUEUE } from "../lib/queue";
 import { getSection } from "../lib/settings";
 import { pollImapOnce, type EmailSettings } from "./processors/imap-poll";
+import { runLifecycleOnce } from "./processors/lifecycle";
 import { processDocument } from "./processors/process-document";
 import { reembedAll } from "./processors/reembed";
+import { runRemindersOnce } from "./processors/reminders";
+import { runTagCleanupOnce } from "./processors/tag-cleanup";
 
 const IMAP_QUEUE = "imap-poll";
+const REMINDERS_QUEUE = "reminders";
+const LIFECYCLE_QUEUE = "lifecycle";
+const TAG_CLEANUP_QUEUE = "tag-cleanup";
 
 const worker = new Worker(PROCESS_QUEUE, processDocument, {
   connection: connection(),
@@ -32,9 +38,20 @@ const imapWorker = new Worker(IMAP_QUEUE, () => pollImapOnce().then(() => undefi
 });
 imapWorker.on("failed", (_job, err) => console.error(`[imap] poll failed: ${err.message}`));
 
+const cronWorkers = [
+  new Worker(REMINDERS_QUEUE, () => runRemindersOnce().then(() => undefined), { connection: connection() }),
+  new Worker(LIFECYCLE_QUEUE, () => runLifecycleOnce().then(() => undefined), { connection: connection() }),
+  new Worker(TAG_CLEANUP_QUEUE, () => runTagCleanupOnce().then(() => undefined), { connection: connection() }),
+];
+for (const w of cronWorkers) {
+  w.on("failed", (_job, err) => console.error(`[${w.name}] failed: ${err.message}`));
+}
+
 // IMAP config is read ONCE at boot — a settings change needs a worker
 // restart (docs/gotchas.md). `every` schedulers fire after one interval,
-// never immediately.
+// never immediately. Daily/weekly jobs use wall-clock cron patterns + tz so
+// a worker restart can't reset an interval countdown and starve them; their
+// processors re-read settings each run.
 async function bootstrapSchedules(): Promise<void> {
   const { imap } = await getSection<EmailSettings>("email");
   if (imap?.host && imap.user && imap.passwordEnc) {
@@ -45,6 +62,19 @@ async function bootstrapSchedules(): Promise<void> {
   } else {
     console.log("[worker] imap not configured — poller idle");
   }
+
+  const general = await getSection<{ timezone?: string }>("general");
+  const tz = general.timezone ?? "UTC";
+  const crons: [string, string][] = [
+    [REMINDERS_QUEUE, "0 8 * * *"],
+    [LIFECYCLE_QUEUE, "0 1 * * *"],
+    [TAG_CLEANUP_QUEUE, "0 3 * * 0"],
+  ];
+  for (const [name, pattern] of crons) {
+    const queue = new Queue(name, { connection: connection() });
+    await queue.upsertJobScheduler(name, { pattern, tz }, { name });
+  }
+  console.log(`[worker] daily/weekly crons scheduled (tz ${tz})`);
 }
 bootstrapSchedules().catch((e) => console.error(`[worker] schedule bootstrap failed: ${e.message}`));
 
@@ -53,7 +83,7 @@ console.log(`[worker] consuming ${PROCESS_QUEUE}, concurrency 3`);
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, async () => {
     console.log(`[worker] ${sig} — closing`);
-    await Promise.all([worker.close(), reembedWorker.close(), imapWorker.close()]);
+    await Promise.all([worker.close(), reembedWorker.close(), imapWorker.close(), ...cronWorkers.map((w) => w.close())]);
     process.exit(0);
   });
 }
