@@ -144,7 +144,7 @@ export function FilterPanel() {
         <div className="filter-grid">
           <div className="filter-field">
             <span className="label">Document date</span>
-            <div className="flex items-center gap-2">
+            <div className="filter-daterange flex items-center gap-2">
               <input className="input" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label="From date" />
               <span className="text-ink-muted">→</span>
               <input className="input" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label="To date" />
@@ -152,7 +152,7 @@ export function FilterPanel() {
           </div>
           <div className="filter-field">
             <span className="label">Amount</span>
-            <div className="flex items-center gap-2">
+            <div className="filter-amountrange flex items-center gap-2">
               <input className="input input--mono" type="number" inputMode="decimal" placeholder="min" value={amountMin} onChange={(e) => setAmountMin(e.target.value)} aria-label="Minimum amount" />
               <span className="text-ink-muted">→</span>
               <input className="input input--mono" type="number" inputMode="decimal" placeholder="max" value={amountMax} onChange={(e) => setAmountMax(e.target.value)} aria-label="Maximum amount" />

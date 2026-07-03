@@ -27,6 +27,7 @@
   /* Primitives: brand + status */
   --teal-600: #1da4b9;
   --teal-700: #0b7285;
+  --teal-800: #095968;
   --teal-50: #e6f3f5;
   --teal-400: #22b8cf;
   --teal-300: #3bc9db;
@@ -52,14 +53,14 @@
   --color-border-strong: var(--gray-200);
   --color-text-primary: var(--gray-900);
   --color-text-secondary: var(--gray-500);
-  --color-text-muted: var(--gray-400);
+  --color-text-muted: #6c727a; /* AA: 4.5:1 on canvas/surface (was gray-400, 3.3:1) */
   --color-text-on-accent: var(--gray-0);
-  --color-accent-default: var(--teal-600);
-  --color-accent-hover: var(--teal-700);
+  --color-accent-default: var(--teal-700); /* AA: white-on/on-white 5.6:1 (teal-600 was 2.97:1) */
+  --color-accent-hover: var(--teal-800);
   --color-accent-subtle: var(--teal-50);
-  --color-success-default: var(--green-600);
+  --color-success-default: #237032; /* AA on canvas + green-50 (green-600 was 3.2:1) */
   --color-success-subtle: var(--green-50);
-  --color-warning-default: var(--orange-600);
+  --color-warning-default: #c2410c; /* AA on canvas + orange-50 (orange-600 was 3.3:1) */
   --color-warning-subtle: var(--orange-50);
   --color-danger-default: var(--red-600);
   --color-danger-subtle: var(--red-50);
@@ -100,6 +101,10 @@
   --tabstrip-h: 54px;
   --row-h: 56px;
   --settings-nav-w: 220px;
+
+  /* Motion — strong ease-out (Emil): starts fast, feels responsive.
+     Named -strong to avoid colliding with Tailwind's built-in --ease-out. */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 [data-theme="dark"] {
@@ -110,7 +115,7 @@
   --color-border-strong: var(--slate-800);
   --color-text-primary: var(--slate-100);
   --color-text-secondary: var(--slate-300);
-  --color-text-muted: var(--slate-500);
+  --color-text-muted: #7d8894; /* AA: 4.8:1 on dark surface (slate-500 was 3.77:1) */
   --color-text-on-accent: var(--slate-950);
   --color-accent-default: var(--teal-400);
   --color-accent-hover: var(--teal-300);
@@ -194,8 +199,11 @@
     transition:
       background 0.12s ease,
       border-color 0.12s ease,
-      color 0.12s ease;
+      color 0.12s ease,
+      transform 0.14s var(--ease-out-strong);
   }
+  /* press feedback — the UI acknowledges the click */
+  .btn:active:not(:disabled) { transform: scale(0.97); }
   .btn--primary {
     background: var(--color-accent-default);
     color: var(--color-text-on-accent);
@@ -338,7 +346,7 @@
     font-size:0.786rem; font-weight:600; font-family:var(--font-mono); }
 
   /* ---- App shell: constant dark header band (topbar + tab strip) ---- */
-  .app { min-height:100dvh; display:flex; flex-direction:column; background:var(--color-bg-canvas); overflow-x:clip; }
+  .app { min-height:100dvh; min-width:1000px; display:flex; flex-direction:column; background:var(--color-bg-canvas); overflow-x:clip; }
   .topbar { height:var(--topbar-h); flex:0 0 auto; width:100%; max-width:var(--content-max); margin:0 auto;
     display:flex; align-items:center; gap:var(--space-3); padding:0 var(--space-5);
     position:relative; z-index:3; background:var(--color-header-bg); color:var(--color-header-fg); }
@@ -367,7 +375,8 @@
   /* ---- Menu (dropdown) ---- */
   .menu { position:absolute; top:calc(100% + 6px); right:0; z-index:40; min-width:200px;
     background:var(--color-bg-surface); border:1px solid var(--color-border-default);
-    border-radius:var(--radius-lg); box-shadow:var(--shadow-overlay); padding:var(--space-2); }
+    border-radius:var(--radius-lg); box-shadow:var(--shadow-overlay); padding:var(--space-2);
+    transform-origin:top right; animation:menu-in 150ms var(--ease-out-strong); }
   .menu-item { display:flex; align-items:center; gap:var(--space-3); width:100%; height:36px; padding:0 var(--space-3);
     border:0; background:transparent; text-align:left; border-radius:var(--radius-sm);
     color:var(--color-text-primary); font-size:1rem; cursor:pointer; text-decoration:none; }
@@ -405,6 +414,10 @@
     border:1px solid #ced4da; border-radius:var(--radius-sm);
     background:#f3f7ff; font-family:var(--font-mono); font-size:0.9rem;
     line-height:1.5; color:#335b61; white-space:nowrap; }
+  /* the light chip + list-border hexes above are light-theme only — adapt them */
+  [data-theme="dark"] .doc-sub .taxchip { background:var(--color-bg-subtle); border-color:var(--color-border-strong); color:var(--color-text-secondary); }
+  [data-theme="dark"] .doc-list { border-color:var(--color-border-strong); }
+  [data-theme="dark"] .doc-row { border-bottom-color:var(--color-border-strong); }
   /* "N more categories" badge */
   .doc-sub .cat-more { display:inline-block; margin-left:5px; padding:0 5px; border-radius:var(--radius-full);
     background:var(--color-bg-subtle); border:1px solid var(--color-border-default);
@@ -436,10 +449,15 @@
 
   /* ---- Filter panel (slide-down under the tab strip) ---- */
   .filterpanel-wrap { background:#01459524; border-bottom:1px solid var(--color-border-default);
-    box-shadow:var(--shadow-sm); }
+    box-shadow:var(--shadow-sm); animation:panel-in 220ms var(--ease-out-strong); }
   .filterpanel { max-width:var(--content-max); margin:0 auto; padding:var(--space-5); }
   .filter-grid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:var(--space-5); }
   .filter-field { display:flex; flex-direction:column; gap:var(--space-2); min-width:0; }
+  /* narrower range inputs: dates -20%, amounts -35% of the field width.
+     min-width:0 lets the inputs actually shrink (date inputs otherwise refuse). */
+  .filter-daterange { width:100%; }
+  .filter-amountrange { width:71%; }
+  .filter-daterange .input, .filter-amountrange .input { min-width:0; }
   .filter-chip { display:inline-flex; align-items:center; height:28px; padding:0 var(--space-3);
     border:1px solid var(--color-border-strong); border-radius:var(--radius-full); background:var(--color-bg-surface);
     color:var(--color-text-secondary); font-size:0.929rem; cursor:pointer; transition:all .1s ease; }
@@ -454,11 +472,12 @@
   .bulkbar .sel { font-size:0.929rem; color:var(--color-text-secondary); font-family:var(--font-mono); margin-right:var(--space-1); }
 
   /* ---- Overlay / modal / dropzone ---- */
-  .overlay { position:fixed; inset:0; background:rgba(16,24,32,.45); display:grid; place-items:center; padding:var(--space-6); z-index:60; }
+  .overlay { position:fixed; inset:0; background:rgba(16,24,32,.45); display:grid; place-items:center; padding:var(--space-6); z-index:60;
+    animation:overlay-in 180ms ease-out; }
   .modal { width:100%; max-width:520px; background:var(--color-bg-surface); border-radius:var(--radius-lg);
     box-shadow:var(--shadow-overlay); border:1px solid var(--color-border-default); overflow:hidden;
     /* the upload modal renders inside the dark header; don't inherit its light text */
-    color:var(--color-text-primary); }
+    color:var(--color-text-primary); transform-origin:center; animation:modal-in 220ms var(--ease-out-strong); }
   .modal-head { display:flex; align-items:center; justify-content:space-between; padding:var(--space-4) var(--space-5);
     border-bottom:1px solid var(--color-border-default); }
   .modal-body { padding:var(--space-5); }
@@ -699,6 +718,21 @@
 @keyframes shimmer {
   0% { background-position: 100% 0; }
   100% { background-position: -100% 0; }
+}
+
+/* entrances — transform + opacity only (Emil); never scale from 0 */
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
 }
 
 html {
