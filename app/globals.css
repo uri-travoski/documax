@@ -418,10 +418,7 @@
   [data-theme="dark"] .doc-sub .taxchip { background:var(--color-bg-subtle); border-color:var(--color-border-strong); color:var(--color-text-secondary); }
   [data-theme="dark"] .doc-list { border-color:var(--color-border-strong); }
   [data-theme="dark"] .doc-row { border-bottom-color:var(--color-border-strong); }
-  /* "N more categories" badge */
-  .doc-sub .cat-more { display:inline-block; margin-left:5px; padding:0 5px; border-radius:var(--radius-full);
-    background:var(--color-bg-subtle); border:1px solid var(--color-border-default);
-    font-size:0.786rem; font-weight:600; color:var(--color-text-secondary); }
+  /* the "+N more categories" badge is now a taxchip (same as type/category) */
   /* vertical separator between type/categories and the ingestion channel */
   .doc-sub .vsep { width:1px; height:13px; flex:0 0 auto; background:var(--color-border-strong); margin:0 2px; }
   .datastrip { display:flex; align-items:center; gap:var(--space-4); font-family:var(--font-mono);
@@ -488,9 +485,16 @@
   .dropzone.is-over { border-color:var(--color-accent-default); background:var(--color-accent-subtle); }
   .upload-item { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3) 0; font-size:0.929rem; }
   .upload-item .upload-name { font-size:1.0625rem; font-weight:600; color:var(--color-text-primary); }
+  /* result badge — duplicates/errors must be obvious, not a quiet grey line */
+  .upload-badge { flex:0 0 auto; font-size:0.82rem; font-weight:600; padding:2px 9px;
+    border-radius:var(--radius-full); white-space:nowrap; }
+  .upload-badge--dup { background:var(--color-warning-subtle); color:var(--color-warning-default); }
+  .upload-badge--err { background:var(--color-danger-subtle); color:var(--color-danger-default); }
 
   /* ---- Document detail ---- */
   .detail-grid { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:var(--space-6); align-items:start; }
+  /* view-document cards get the stronger #ced4da border (adapts in dark) */
+  .docdetail .card { border-color:var(--color-border-strong); }
   /* File row + preview modal (replaces the old always-on preview pane) */
   .file-row { display:flex; align-items:center; gap:var(--space-3); flex-wrap:wrap; }
   .modal--preview { max-width:960px; width:94vw; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; }

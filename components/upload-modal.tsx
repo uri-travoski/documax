@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle, WarningCircle, X } from "@phosphor-icons/react";
+import { CheckCircle, Copy, WarningCircle, X } from "@phosphor-icons/react";
 import { UploadIcon } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -81,10 +81,22 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
                 <div className="upload-item" key={`${it.name}-${i}`}>
                   {it.status === "uploading" && <span className="skeleton h-4 w-4 rounded-full" />}
                   {it.status === "done" && <CheckCircle size={18} style={{ color: "var(--color-success-default)" }} />}
-                  {it.status === "duplicate" && <CheckCircle size={18} style={{ color: "var(--color-text-muted)" }} />}
-                  {it.status === "error" && <WarningCircle size={18} style={{ color: "var(--color-danger-default)" }} />}
+                  {it.status === "duplicate" && <Copy size={18} weight="bold" style={{ color: "var(--color-warning-default)" }} />}
+                  {it.status === "error" && <WarningCircle size={18} weight="fill" style={{ color: "var(--color-danger-default)" }} />}
                   <span className="upload-name min-w-0 flex-1 truncate">{it.name}</span>
-                  {it.detail && <span className="text-ink-muted">{it.detail}</span>}
+                  {it.detail && (
+                    <span
+                      className={
+                        it.status === "duplicate"
+                          ? "upload-badge upload-badge--dup"
+                          : it.status === "error"
+                            ? "upload-badge upload-badge--err"
+                            : "text-ink-muted"
+                      }
+                    >
+                      {it.detail}
+                    </span>
+                  )}
                 </div>
               ))}
             </div>

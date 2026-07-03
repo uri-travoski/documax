@@ -39,7 +39,7 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
   ]);
 
   return (
-    <>
+    <div className="docdetail">
       <div className="mb-4 flex items-center gap-3">
         <Link className="btn btn--ghost btn--sm" href={doc.reviewed ? "/documents" : "/inbox"}>
           <CaretLeft size={14} />
@@ -60,6 +60,10 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
           <ReprocessButton publicId={doc.publicId} />
           {user.role === "admin" && <DeleteButton publicId={doc.publicId} />}
         </span>
+      </div>
+
+      <div className="mb-6">
+        <MetaCard doc={doc} types={types} categories={categories} owners={owners} />
       </div>
 
       <div className="detail-grid">
@@ -91,8 +95,6 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
         </div>
 
         <div className="flex flex-col gap-6">
-          <MetaCard doc={doc} types={types} categories={categories} owners={owners} />
-
           <div className="card card--pad">
             <div className="section-title">
               <span className="eyebrow">Pipeline</span>
@@ -167,6 +169,6 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
 
         </div>
       </div>
-    </>
+    </div>
   );
 }

@@ -61,7 +61,7 @@ function Row({
             </span>
           ))}
           {row.categoryNames.length > 2 && (
-            <span className="cat-more" title={row.categoryNames.slice(2).join(", ")}>
+            <span className="taxchip" title={row.categoryNames.slice(2).join(", ")}>
               {row.categoryNames.length - 2}+
             </span>
           )}
