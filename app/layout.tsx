@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Noto_Sans, Bricolage_Grotesque, Inter, JetBrains_Mono } from "next/font/google";
+import { PwaRegister } from "@/components/pwa-register";
 import "./globals.css";
 
 const inter = Inter({
@@ -29,6 +30,13 @@ const jetbrains = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "DocuMax",
   description: "Self-hosted document management with AI-assisted triage",
+  applicationName: "DocuMax",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "DocuMax" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0d1e32",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -48,7 +56,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <PwaRegister />
+        {children}
+      </body>
     </html>
   );
 }
