@@ -3,14 +3,13 @@ import {
   CheckCircle,
   Circle,
   CircleNotch,
-  DownloadSimple,
   MinusCircle,
   WarningCircle,
 } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApproveButton, DeleteButton, ReprocessButton } from "@/components/detail-actions";
-import { FileTypeIcon } from "@/components/file-type-icon";
+import { FilePreview } from "@/components/file-preview";
 import { MetaCard } from "@/components/meta-card";
 import { requireUser } from "@/lib/auth/guards";
 import { loadDocDetail, listCategories, listOwners, type Stage } from "@/lib/documents/detail";
@@ -68,34 +67,13 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
 
       <div className="detail-grid">
         <div className="flex flex-col gap-6">
-          <div className="card preview-pane">
-            <div className="preview-toolbar">
-              <span className="eyebrow">Preview</span>
-              <span className="flex items-center gap-2">
-                {doc.fileUrl && (
-                  <a className="btn btn--secondary btn--sm" href={doc.fileUrl} target="_blank" rel="noreferrer">
-                    <DownloadSimple size={14} />
-                    Download
-                  </a>
-                )}
-              </span>
-            </div>
-            <div className="preview-stage">
-              {doc.previewKind === "image" && doc.fileUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={doc.fileUrl} alt={doc.title} />
-              ) : doc.previewKind === "pdf" && doc.fileUrl ? (
-                <iframe src={doc.fileUrl} title={`Preview of ${doc.title}`} />
-              ) : (
-                <div className="sheet">
-                  <span className="flex flex-col items-center gap-3">
-                    <FileTypeIcon ext={doc.sourceExt} className="h-24 w-auto" />
-                    <span className="text-sm">No inline preview — download to view</span>
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
+          <FilePreview
+            fileUrl={doc.fileUrl}
+            title={doc.title}
+            filename={doc.originalFilename}
+            previewKind={doc.previewKind}
+            ext={doc.sourceExt}
+          />
 
           {doc.aiSummary && (
             <div className="card card--pad">
@@ -104,11 +82,13 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
             </div>
           )}
 
-          {doc.extractedText && (
+          {doc.extractedText ? (
             <div className="card card--pad">
               <div className="section-title"><span className="eyebrow">Extracted text</span></div>
               <pre className="extracted">{doc.extractedText}</pre>
             </div>
+          ) : (
+            <div className="card card--pad text-sm text-ink-muted">No text extracted from this document yet.</div>
           )}
         </div>
 

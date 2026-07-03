@@ -15,7 +15,7 @@ export function OnboardingWizard({ defaultTimezone }: { defaultTimezone: string 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [basics, setBasics] = useState({ instanceName: "DocuMax", timezone: defaultTimezone });
+  const [basics, setBasics] = useState({ timezone: defaultTimezone });
   const [ai, setAi] = useState({ name: "", baseUrl: "https://api.openai.com/v1", model: "", apiKey: "", supportsVision: true });
   const [aiTest, setAiTest] = useState<TestResult | null>(null);
   const [aiCreated, setAiCreated] = useState<string | null>(null);
@@ -78,8 +78,6 @@ export function OnboardingWizard({ defaultTimezone }: { defaultTimezone: string 
         {step === 0 && (
           <>
             <h1 className="font-display text-xl font-semibold text-ink">Basics</h1>
-            <div className="field"><label className="label">Instance name</label>
-              <input className="input" value={basics.instanceName} onChange={(e) => setBasics({ ...basics, instanceName: e.target.value })} /></div>
             <div className="field"><label className="label">Timezone</label>
               <select className="select" value={basics.timezone} onChange={(e) => setBasics({ ...basics, timezone: e.target.value })}>
                 {Intl.supportedValuesOf("timeZone").map((tz) => <option key={tz} value={tz}>{tz}</option>)}

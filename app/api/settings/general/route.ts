@@ -2,7 +2,6 @@ import { requireAdminRequest } from "@/lib/api/admin";
 import { getSection, mergeSection } from "@/lib/settings";
 
 export type GeneralSettings = {
-  instanceName?: string;
   timezone?: string;
   reminderIntervals?: number[];
   archiveExpired?: boolean;
@@ -16,7 +15,6 @@ export async function GET(request: Request) {
   if (error) return error;
   const g = await getSection<GeneralSettings>("general");
   return Response.json({
-    instanceName: g.instanceName ?? "DocuMax",
     timezone: g.timezone ?? "UTC",
     reminderIntervals: g.reminderIntervals ?? [7, 14, 30, 60, 90],
     archiveExpired: g.archiveExpired ?? true,
@@ -31,7 +29,6 @@ export async function PUT(request: Request) {
   const b = await request.json().catch(() => null);
   if (!b || typeof b !== "object") return Response.json({ error: "Invalid body." }, { status: 400 });
   const patch: Partial<GeneralSettings> = {};
-  if (typeof b.instanceName === "string" && b.instanceName.trim()) patch.instanceName = b.instanceName.trim();
   if (typeof b.timezone === "string" && b.timezone.trim()) {
     try {
       new Intl.DateTimeFormat("en-CA", { timeZone: b.timezone.trim() });

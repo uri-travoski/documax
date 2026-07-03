@@ -83,7 +83,7 @@ export function UploadModal({ onClose }: { onClose: () => void }) {
                   {it.status === "done" && <CheckCircle size={18} style={{ color: "var(--color-success-default)" }} />}
                   {it.status === "duplicate" && <CheckCircle size={18} style={{ color: "var(--color-text-muted)" }} />}
                   {it.status === "error" && <WarningCircle size={18} style={{ color: "var(--color-danger-default)" }} />}
-                  <span className="min-w-0 flex-1 truncate">{it.name}</span>
+                  <span className="upload-name min-w-0 flex-1 truncate">{it.name}</span>
                   {it.detail && <span className="text-ink-muted">{it.detail}</span>}
                 </div>
               ))}

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { FormRow, jsonHeaders, SaveButton, Toggle, useSave } from "@/components/settings/ui";
 
 type General = {
-  instanceName: string;
   timezone: string;
   reminderIntervals: number[];
   archiveExpired: boolean;
@@ -120,9 +119,6 @@ function InstancePrefs() {
         <h2>Instance</h2>
         <p>Shared settings for everyone on this DocuMax.</p>
       </div>
-      <FormRow label="Instance name">
-        <input className="input w-64" value={general.instanceName} onChange={(e) => setGeneral({ ...general, instanceName: e.target.value })} />
-      </FormRow>
       <FormRow label="Timezone" description="Anchors reminders, lifecycle and dates.">
         <select className="select w-64" value={general.timezone} onChange={(e) => setGeneral({ ...general, timezone: e.target.value })}>
           {Intl.supportedValuesOf("timeZone").map((tz) => (
