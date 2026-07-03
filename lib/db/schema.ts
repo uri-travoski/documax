@@ -174,6 +174,10 @@ export const documents = pgTable(
     // as different bytes (re-export/re-scan). NULL for empty/too-short text;
     // Postgres UNIQUE treats NULLs as distinct so many NULLs coexist.
     textHash: text("text_hash").unique(),
+    notes: text("notes"), // free-text notes, user-editable
+    // per-document reminder horizons (days); NULL falls back to the global
+    // reminderIntervals in Preferences
+    reminderIntervals: jsonb("reminder_intervals").$type<number[]>(),
     aiSummary: text("ai_summary"),
     aiConfidence: integer("ai_confidence"),
     aiProviderId: integer("ai_provider_id").references(() => aiProviders.id, {

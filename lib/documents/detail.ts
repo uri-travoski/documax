@@ -4,6 +4,7 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   aiProviders,
+  apiKeys,
   categories,
   documentCategories,
   documentOwners,
@@ -40,6 +41,8 @@ export type DocDetailDto = {
   amount: string | null;
   currency: string | null;
   vendor: string | null;
+  notes: string | null;
+  reminderIntervals: number[] | null;
   aiSummary: string | null;
   aiConfidence: number | null;
   extractedText: string | null;
@@ -79,9 +82,30 @@ export async function loadDocDetail(publicId: string): Promise<DocDetailDto | nu
 
   const providerIds = [doc.aiProviderId, doc.aiVisionProviderId].filter((x): x is number => x != null);
   const providerRows = providerIds.length
-    ? await db.select({ id: aiProviders.id, name: aiProviders.name }).from(aiProviders).where(inArray(aiProviders.id, providerIds))
+    ? await db.select({ id: aiProviders.id, name: aiProviders.name, model: aiProviders.model }).from(aiProviders).where(inArray(aiProviders.id, providerIds))
     : [];
   const providerName = (id: number | null) => providerRows.find((p) => p.id === id)?.name ?? null;
+  // provenance shows the provider AND the model that actually ran
+  const providerLabel = (id: number | null) => {
+    const p = providerRows.find((r) => r.id === id);
+    return p ? (p.model ? `${p.name} · ${p.model}` : p.name) : null;
+  };
+
+  // resolve the human/agent behind each ingestion event (uploaded-by)
+  const evUserIds = events.map((e) => e.userId).filter((x): x is number => x != null);
+  const evKeyIds = events.map((e) => e.apiKeyId).filter((x): x is number => x != null);
+  const evUsers = evUserIds.length
+    ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, evUserIds))
+    : [];
+  const evKeys = evKeyIds.length
+    ? await db.select({ id: apiKeys.id, name: apiKeys.name }).from(apiKeys).where(inArray(apiKeys.id, evKeyIds))
+    : [];
+  const uploaderOf = (e: (typeof events)[number]) =>
+    (e.userId ? evUsers.find((u) => u.id === e.userId)?.name : null) ??
+    (e.apiKeyId ? `${evKeys.find((k) => k.id === e.apiKeyId)?.name ?? "AI Agent"} (agent)` : null) ??
+    e.senderEmail ??
+    e.senderTelegramUsername ??
+    null;
 
   let reviewedLabel: string | null = null;
   if (doc.reviewedAt) {
@@ -205,6 +229,8 @@ export async function loadDocDetail(publicId: string): Promise<DocDetailDto | nu
     amount: doc.amount,
     currency: doc.currency,
     vendor: doc.vendor,
+    notes: doc.notes,
+    reminderIntervals: doc.reminderIntervals ?? null,
     aiSummary: doc.aiSummary,
     aiConfidence: doc.aiConfidence,
     extractedText: doc.extractedText ? doc.extractedText.slice(0, 20_000) : null,
@@ -217,12 +243,12 @@ export async function loadDocDetail(publicId: string): Promise<DocDetailDto | nu
     stages,
     events: events.map((e) => ({
       channel: e.channel,
-      who: e.senderEmail ?? e.senderTelegramUsername ?? null,
+      who: uploaderOf(e),
       subject: e.subject,
       ip: e.ip,
       time: fmtTime(e.createdAt)!,
     })),
-    providers: { classify: providerName(doc.aiProviderId), vision: providerName(doc.aiVisionProviderId) },
+    providers: { classify: providerLabel(doc.aiProviderId), vision: providerLabel(doc.aiVisionProviderId) },
     canRetry: failed,
   };
 }

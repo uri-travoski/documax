@@ -45,6 +45,7 @@ export async function runRemindersOnce(): Promise<RemindersResult> {
       name: documents.name,
       filename: documents.originalFilename,
       expiry: documents.expiryDate,
+      reminderIntervals: documents.reminderIntervals,
       ownerName: owners.name,
       ownerEmail: owners.email,
       ownerTelegramId: owners.telegramId,
@@ -60,9 +61,11 @@ export async function runRemindersOnce(): Promise<RemindersResult> {
       ),
     );
 
-  const byDoc = new Map<number, { name: string; expiry: string; owners: typeof rows }>();
+  const byDoc = new Map<number, { name: string; expiry: string; intervals: number[]; owners: typeof rows }>();
   for (const row of rows) {
-    const entry = byDoc.get(row.id) ?? { name: row.name ?? row.filename, expiry: row.expiry!, owners: [] };
+    const entry =
+      byDoc.get(row.id) ??
+      { name: row.name ?? row.filename, expiry: row.expiry!, intervals: row.reminderIntervals ?? intervals, owners: [] };
     entry.owners.push(row);
     byDoc.set(row.id, entry);
   }
@@ -73,7 +76,8 @@ export async function runRemindersOnce(): Promise<RemindersResult> {
   for (const [documentId, doc] of byDoc) {
     result.checked++;
     const daysUntil = dayDiff(today, doc.expiry);
-    const horizon = dueHorizon(daysUntil, intervals);
+    // per-document schedule wins; otherwise the global Preferences intervals
+    const horizon = dueHorizon(daysUntil, doc.intervals);
     if (horizon === null) continue;
 
     const message =

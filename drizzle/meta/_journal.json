@@ -43,6 +43,13 @@
       "when": 1783046871616,
       "tag": "0005_text_hash_dedup",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1783092465798,
+      "tag": "0006_notes_reminder_schedule",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,8 @@ type Doc = {
   categoryIds: number[];
   ownerIds: number[];
   tagNames: string[];
+  notes: string | null;
+  reminderIntervals: number[] | null;
   reviewed: boolean;
   aiConfidence: number | null;
 };
@@ -71,6 +73,8 @@ function InlineForm({
   onSave,
   close,
   options,
+  hint,
+  multiline = false,
 }: {
   defaultValue: string;
   type?: string;
@@ -78,6 +82,8 @@ function InlineForm({
   onSave: (value: string) => Promise<string | null>;
   close: () => void;
   options?: Option[];
+  hint?: string;
+  multiline?: boolean;
 }) {
   const [value, setValue] = useState(defaultValue);
   const [error, setError] = useState<string | null>(null);
@@ -89,19 +95,25 @@ function InlineForm({
   };
   return (
     <span className="flex flex-col gap-2">
-      <span className="flex items-center gap-2">
+      <span className={`flex gap-2 ${multiline ? "flex-col items-stretch" : "items-center"}`}>
         {options ? (
           <select className="select" value={value} onChange={(e) => setValue(e.target.value)} autoFocus>
             <option value="">—</option>
             {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
+        ) : multiline ? (
+          <textarea className="input" rows={3} value={value} placeholder={placeholder} autoFocus
+            onChange={(e) => setValue(e.target.value)} />
         ) : (
           <input className="input" type={type} value={value} placeholder={placeholder} autoFocus
             onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
         )}
-        <button className="btn btn--primary btn--sm" onClick={save} disabled={busy}>Save</button>
-        <button className="btn btn--ghost btn--sm" onClick={close}>Cancel</button>
+        <span className="flex items-center gap-2">
+          <button className="btn btn--primary btn--sm" onClick={save} disabled={busy}>Save</button>
+          <button className="btn btn--ghost btn--sm" onClick={close}>Cancel</button>
+        </span>
       </span>
+      {hint && <span className="text-sm text-ink-muted">{hint}</span>}
       {error && <span className="text-sm" style={{ color: "var(--color-danger-default)" }}>{error}</span>}
     </span>
   );
@@ -223,6 +235,12 @@ export function MetaCard({
     if (!err) refresh();
     return err;
   };
+  const saveReminder = async (value: string) => {
+    const nums = value.split(",").map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isInteger(n) && n > 0);
+    const err = await patch(doc.publicId, { reminderIntervals: nums.length ? [...new Set(nums)].sort((a, b) => a - b) : null });
+    if (!err) refresh();
+    return err;
+  };
 
   return (
     <div className="card card--pad">
@@ -242,11 +260,24 @@ export function MetaCard({
         editor={(close) => <InlineForm type="date" defaultValue={doc.documentDate ?? ""} onSave={saveField("documentDate")} close={close} />} />
       <Row label="Expiry date" display={doc.expiryDate} mono
         editor={(close) => <InlineForm type="date" defaultValue={doc.expiryDate ?? ""} onSave={saveField("expiryDate")} close={close} />} />
+      <Row label="Reminder schedule" mono
+        display={doc.reminderIntervals?.length ? doc.reminderIntervals.join(", ") : <span className="text-ink-muted">Default (Preferences)</span>}
+        editor={(close) => (
+          <InlineForm
+            defaultValue={doc.reminderIntervals?.join(", ") ?? ""}
+            placeholder="7, 14, 30, 60, 90"
+            hint="Comma-separated; the tightest one covering the days remaining fires. Leave blank to use the default from Preferences."
+            onSave={saveReminder}
+            close={close}
+          />
+        )} />
       <Row label="Amount" display={doc.amount ? `${doc.currency ?? ""} ${doc.amount}`.trim() : null} mono
         editor={(close) => <InlineForm defaultValue={doc.amount ?? ""} placeholder="148.20" onSave={saveField("amount")} close={close} />} />
       <Row label="Currency" display={doc.currency} mono
         editor={(close) => <InlineForm defaultValue={doc.currency ?? ""} placeholder="AUD" onSave={saveField("currency")} close={close} />} />
       <TagsEditor doc={doc} refresh={refresh} />
+      <Row label="Notes" display={doc.notes}
+        editor={(close) => <InlineForm defaultValue={doc.notes ?? ""} multiline placeholder="Anything worth remembering about this document…" onSave={saveField("notes")} close={close} />} />
     </div>
   );
 }

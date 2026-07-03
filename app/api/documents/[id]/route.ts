@@ -62,6 +62,15 @@ export async function PATCH(request: Request, { params }: Params) {
       set.lifecycleStatus = b.lifecycle;
     } else return Response.json({ error: "Invalid lifecycle." }, { status: 400 });
   }
+  if ("notes" in b) set.notes = typeof b.notes === "string" && b.notes.trim() ? b.notes : null;
+  if ("reminderIntervals" in b) {
+    const v = b.reminderIntervals;
+    if (v === null) set.reminderIntervals = null;
+    else if (Array.isArray(v)) {
+      const nums = [...new Set(v.filter((n: unknown) => Number.isInteger(n) && (n as number) > 0) as number[])].sort((a, c) => a - c);
+      set.reminderIntervals = nums.length ? nums : null;
+    } else return Response.json({ error: "reminderIntervals must be an array of positive integers or null." }, { status: 400 });
+  }
 
   await db.update(documents).set(set).where(eq(documents.id, doc.id));
   if ("typeId" in b) await replaceTypeLink(doc.id, Number.isInteger(b.typeId) ? b.typeId : null);

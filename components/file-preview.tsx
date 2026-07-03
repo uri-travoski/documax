@@ -10,12 +10,14 @@ export function FilePreview({
   fileUrl,
   title,
   filename,
+  sizeLabel,
   previewKind,
   ext,
 }: {
   fileUrl: string | null;
   title: string;
   filename: string;
+  sizeLabel: string;
   previewKind: "image" | "pdf" | "none";
   ext: string | null;
 }) {
@@ -42,7 +44,9 @@ export function FilePreview({
             <DownloadSimple size={14} /> Download
           </a>
         )}
-        <span className="min-w-0 truncate text-sm text-ink-muted only-desktop">{filename}</span>
+        <span className="min-w-0 truncate text-sm text-ink-muted only-desktop">
+          {filename} · {sizeLabel}
+        </span>
       </span>
 
       {open && (

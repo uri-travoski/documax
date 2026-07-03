@@ -51,9 +51,6 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
             <span className="text-ink-secondary"> ({amountLabelFor(doc.amount, doc.currency)})</span>
           )}
         </h1>
-        <span className="text-sm text-ink-muted only-desktop">
-          {doc.originalFilename} · {doc.sizeLabel}
-        </span>
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {doc.reviewed ? (
             <span className="chip chip--valid">{doc.reviewedLabel}</span>
@@ -71,6 +68,7 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
             fileUrl={doc.fileUrl}
             title={doc.title}
             filename={doc.originalFilename}
+            sizeLabel={doc.sizeLabel}
             previewKind={doc.previewKind}
             ext={doc.sourceExt}
           />
@@ -116,16 +114,20 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
 
           <div className="card card--pad">
             <div className="section-title"><span className="eyebrow">Provenance</span></div>
-            {doc.events.map((e, i) => (
-              <div className="field-row" key={i}>
-                <span className="field-key">{e.channel === "web" ? "Uploaded" : `Via ${e.channel}`}</span>
-                <span className="field-val">
-                  {[e.who, e.subject].filter(Boolean).join(" — ") || "—"}
-                  {e.ip && <span className="ml-2 font-mono text-sm text-ink-muted">{e.ip}</span>}
-                </span>
-                <span className="stage-time">{e.time}</span>
-              </div>
-            ))}
+            {doc.events.map((e, i) => {
+              const source = e.channel === "web" ? "Upload" : e.channel === "email" ? "Email" : e.channel === "telegram" ? "Telegram" : e.channel;
+              return (
+                <div className="field-row" key={i}>
+                  <span className="field-key">{source}</span>
+                  <span className="field-val">
+                    {e.who ? <>by {e.who}</> : <span className="text-ink-muted">—</span>}
+                    {e.subject && <span className="text-ink-muted"> — {e.subject}</span>}
+                    {e.ip && <span className="ml-2 font-mono text-sm text-ink-muted">{e.ip}</span>}
+                  </span>
+                  <span className="stage-time">{e.time}</span>
+                </div>
+              );
+            })}
             {doc.providers.classify && (
               <div className="field-row">
                 <span className="field-key">Classified by</span>
