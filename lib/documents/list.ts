@@ -89,6 +89,14 @@ function statusTextFor(doc: typeof documents.$inferSelect): { label: string; ton
   return { label: "Processed", tone: "processed" };
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// "2026-07-02" -> "02-Jul-2026"
+function fmtDate(ymdStr: string): string {
+  const [y, m, d] = ymdStr.split("-");
+  const mi = Number(m) - 1;
+  return mi >= 0 && mi < 12 ? `${d}-${MONTHS[mi]}-${y}` : ymdStr;
+}
+
 // The right-hand strip shows DATES only. Inbox shows the document date only;
 // All Documents / Expiring also show the expiry date (highlighted) when set.
 function datastripFor(doc: typeof documents.$inferSelect, tab: Tab, today: string) {
@@ -96,11 +104,11 @@ function datastripFor(doc: typeof documents.$inferSelect, tab: Tab, today: strin
   if (tab !== "inbox" && doc.expiryDate) {
     cols.push({
       k: "expires",
-      v: doc.expiryDate,
+      v: fmtDate(doc.expiryDate),
       accent: daysBetween(today, doc.expiryDate) <= 30,
     });
   }
-  if (doc.documentDate) cols.push({ k: "date", v: doc.documentDate });
+  if (doc.documentDate) cols.push({ k: "date", v: fmtDate(doc.documentDate) });
   return cols;
 }
 

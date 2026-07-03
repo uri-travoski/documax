@@ -307,6 +307,12 @@
   .chip--failed { background:var(--color-danger-subtle); color:var(--color-danger-default); border-color:color-mix(in srgb, var(--color-danger-default) 28%, transparent); }
   .chip--processing { background:var(--color-accent-subtle); color:var(--color-accent-default); border-color:color-mix(in srgb, var(--color-accent-default) 28%, transparent); }
   .chip--new { background:var(--color-bg-subtle); color:var(--color-text-secondary); border-color:var(--color-border-default); }
+  /* AI-confidence pill: same colours, fully rounded, border + text a shade darker */
+  .confchip { border-radius:var(--radius-full); }
+  .confchip.chip--valid { color:color-mix(in srgb, var(--color-success-default), #000 22%);
+    border-color:color-mix(in srgb, var(--color-success-default), #000 12%); }
+  .confchip.chip--expiring { color:color-mix(in srgb, var(--color-warning-default), #000 22%);
+    border-color:color-mix(in srgb, var(--color-warning-default), #000 12%); }
   .person { display:inline-flex; align-items:center; gap:6px; font-size:0.929rem; color:var(--color-text-secondary); }
   .person .av { width:20px; height:20px; border-radius:999px; background:var(--color-bg-subtle);
     border:1px solid var(--color-border-default); display:grid; place-items:center; font-size:0.714rem; font-weight:600; color:var(--color-text-secondary); }
@@ -370,13 +376,18 @@
   .doc-row.is-selected { background:var(--color-accent-subtle); }
   /* thumbnail = a coloured file-type icon (no raster thumbnails; the glyph
      fills the box and carries its own colour + label) */
-  .doc-thumb { width:36px; height:44px; flex:0 0 auto; display:block; }
+  .doc-thumb { width:38px; height:48px; flex:0 0 auto; display:block; }
   .doc-thumb .filetype-icon { display:block; width:100%; height:100%; }
-  .doc-main { min-width:0; flex:1 1 auto; display:flex; flex-direction:column; gap:3px; }
+  .doc-main { min-width:0; flex:1 1 auto; display:flex; flex-direction:column; gap:7px; }
   .doc-title { font-weight:500; color:var(--color-text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .doc-title .doc-amount { color:var(--color-text-secondary); font-weight:400; font-family:var(--font-mono); font-size:0.821rem; }
   .doc-sub { display:flex; align-items:center; gap:var(--space-2); color:var(--color-text-muted); font-size:0.929rem; }
   .doc-sub .src { display:inline-flex; align-items:center; gap:4px; }
+  /* type + category as bordered mono chips (no separators) */
+  .doc-sub .taxchip { display:inline-flex; align-items:center; padding:1px 7px;
+    border:1px solid var(--color-border-strong); border-radius:var(--radius-sm);
+    background:var(--color-bg-canvas); font-family:var(--font-mono); font-size:0.9rem;
+    line-height:1.5; color:var(--color-text-secondary); white-space:nowrap; }
   /* "N more categories" badge */
   .doc-sub .cat-more { display:inline-block; margin-left:5px; padding:0 5px; border-radius:var(--radius-full);
     background:var(--color-bg-subtle); border:1px solid var(--color-border-default);
@@ -389,7 +400,7 @@
   .datastrip .v { color:var(--color-text-primary); }
   .datastrip .v--accent { color:var(--color-accent-default); }
   .datastrip .col { display:flex; flex-direction:column; gap:4px; align-items:flex-start; }
-  .doc-right { display:flex; align-items:center; gap:var(--space-4); flex:0 0 auto; }
+  .doc-right { display:flex; align-items:center; gap:calc(var(--space-4) + 3px); flex:0 0 auto; }
   /* status = coloured text (no chip); AI-confidence chip stacks beneath it */
   .doc-statuscol { display:flex; flex-direction:column; align-items:flex-end; gap:5px; min-width:74px; }
   .doc-status { font-size:0.857rem; font-weight:600; white-space:nowrap; }

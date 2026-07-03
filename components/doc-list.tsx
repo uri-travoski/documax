@@ -54,16 +54,15 @@ function Row({
           {row.amountLabel && <span className="doc-amount"> ({row.amountLabel})</span>}
         </Link>
         <span className="doc-sub">
-          {row.typeName && <span>{row.typeName}</span>}
-          {row.typeName && row.categoryNames.length > 0 && <span>·</span>}
-          {row.categoryNames.length > 0 && (
-            <span>
-              {row.categoryNames.slice(0, 2).join(", ")}
-              {row.categoryNames.length > 2 && (
-                <span className="cat-more" title={row.categoryNames.slice(2).join(", ")}>
-                  {row.categoryNames.length - 2}+
-                </span>
-              )}
+          {row.typeName && <span className="taxchip">{row.typeName}</span>}
+          {row.categoryNames.slice(0, 2).map((c) => (
+            <span className="taxchip" key={c}>
+              {c}
+            </span>
+          ))}
+          {row.categoryNames.length > 2 && (
+            <span className="cat-more" title={row.categoryNames.slice(2).join(", ")}>
+              {row.categoryNames.length - 2}+
             </span>
           )}
           {(row.typeName || row.categoryNames.length > 0) && row.channel && <span className="vsep" aria-hidden />}
@@ -88,7 +87,7 @@ function Row({
           <span className={`doc-status doc-status--${row.status.tone}`}>{row.status.label}</span>
           {showConfidence && row.confidence != null && (
             <span
-              className={`chip ${row.confidence >= 70 ? "chip--valid" : "chip--expiring"}`}
+              className={`chip confchip ${row.confidence >= 70 ? "chip--valid" : "chip--expiring"}`}
               title="AI's confidence in processing this document"
             >
               {row.confidence}%

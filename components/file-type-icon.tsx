@@ -1,11 +1,14 @@
 import { fileTypeColor, normalizeExt } from "@/lib/file-types";
 
-// Folded-corner file glyph filled by file type, with the extension label on
-// top (spanning ~75% of the width via SVG textLength) in an auto black/white
-// colour. Files with no extension show a generic document motif on black.
+// Rounded document glyph filled by file type, with a calm uppercase extension
+// label. The label uses the UI sans at a medium weight and is sized to its
+// length (never stretched to fill the width) with light letter-spacing — so it
+// reads as a considered badge, not stretched mono. A soft dog-ear fold gives
+// the paper depth. Files with no extension show a neutral document motif.
 export function FileTypeIcon({ ext, className }: { ext: string | null; className?: string }) {
   const { bg, fg } = fileTypeColor(ext);
   const label = normalizeExt(ext).toUpperCase();
+  const fontSize = label.length <= 3 ? 26 : label.length === 4 ? 22 : 14;
   return (
     <svg
       className={className}
@@ -13,32 +16,33 @@ export function FileTypeIcon({ ext, className }: { ext: string | null; className
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
     >
+      {/* page body with the top-right corner cut for the fold */}
       <path
-        d="M22 6 H70 L92 28 V100 Q92 114 78 114 H22 Q8 114 8 100 V20 Q8 6 22 6 Z"
+        d="M20 4 H68 L94 30 V102 Q94 116 80 116 H20 Q6 116 6 102 V18 Q6 4 20 4 Z"
         fill={bg}
       />
-      {/* folded-corner highlight */}
-      <path d="M70 6 V28 H92 Z" fill="#FFFFFF" fillOpacity="0.28" />
+      {/* dog-ear fold: a soft shadowed flap rather than a bright highlight */}
+      <path d="M68 4 V30 H94 Z" fill="#000000" fillOpacity="0.15" />
       {label ? (
         <text
           x="50"
           y="80"
           textAnchor="middle"
           dominantBaseline="central"
-          textLength="75"
-          lengthAdjust="spacingAndGlyphs"
-          fontFamily="var(--font-mono)"
-          fontWeight="700"
-          fontSize="26"
+          fontFamily="var(--font-ui)"
+          fontWeight="600"
+          fontSize={fontSize}
+          letterSpacing="1.2"
           fill={fg}
+          fillOpacity="1"
         >
           {label}
         </text>
       ) : (
-        <g fill={fg} fillOpacity="0.92">
-          <rect x="30" y="62" width="40" height="6" rx="3" />
-          <rect x="30" y="76" width="40" height="6" rx="3" />
-          <rect x="30" y="90" width="26" height="6" rx="3" />
+        <g fill={fg} fillOpacity="0.9">
+          <rect x="28" y="60" width="44" height="6" rx="3" />
+          <rect x="28" y="76" width="44" height="6" rx="3" />
+          <rect x="28" y="92" width="28" height="6" rx="3" />
         </g>
       )}
     </svg>
