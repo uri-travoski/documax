@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BracketsAngle,
   ChatCircleDots,
   EnvelopeSimple,
   Key,
@@ -22,6 +23,7 @@ const SECTIONS = [
   { href: "/settings/rules", label: "Rules", icon: Lightning, admin: true },
   { href: "/settings/users", label: "Users", icon: UsersThree, admin: true },
   { href: "/settings/agents", label: "AI Agents", icon: Key, admin: true },
+  { href: "/settings/apis", label: "APIs", icon: BracketsAngle, admin: true },
   { href: "/settings/preferences", label: "Preferences", icon: SlidersHorizontal, admin: false },
   { href: "/settings/account", label: "Account", icon: UserCircle, admin: false },
 ];

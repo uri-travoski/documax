@@ -86,7 +86,7 @@ export function DeleteButton({ publicId }: { publicId: string }) {
   const [busy, setBusy] = useState(false);
   return (
     <button
-      className="btn btn--danger btn--sm"
+      className="btn btn--delete btn--sm"
       disabled={busy}
       onClick={async () => {
         const ok = await confirm({
@@ -104,7 +104,7 @@ export function DeleteButton({ publicId }: { publicId: string }) {
         } else setBusy(false);
       }}
     >
-      <Trash size={14} />
+      <Trash size={18} />
       {busy ? "Deleting…" : "Delete"}
     </button>
   );

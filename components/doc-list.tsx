@@ -95,19 +95,19 @@ function Row({
           )}
         </span>
         {approvable && (
-          <button className="btn btn--secondary btn--sm" onClick={onApprove} disabled={busy}>
+          <button className="btn btn--secondary btn--approve btn--sm" onClick={onApprove} disabled={busy}>
             Approve
           </button>
         )}
         {canDelete && (
           <button
-            className="btn btn--danger btn--sm btn--icononly"
+            className="btn btn--delete btn--sm btn--icononly"
             onClick={onDelete}
             disabled={busy}
             aria-label={`Delete ${row.title}`}
             title="Delete"
           >
-            <Trash size={15} />
+            <Trash size={18} />
           </button>
         )}
       </span>
@@ -223,8 +223,8 @@ export function DocList({
               </button>
             )}
             {canDelete && (
-              <button className="btn btn--danger btn--sm" disabled={busy} onClick={() => remove([...selected])}>
-                <Trash size={15} />
+              <button className="btn btn--delete btn--sm" disabled={busy} onClick={() => remove([...selected])}>
+                <Trash size={18} />
                 Delete selected
               </button>
             )}
