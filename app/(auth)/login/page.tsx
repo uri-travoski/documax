@@ -12,7 +12,7 @@ export default async function LoginPage() {
 
   return (
     <>
-      <AuthHead title="Log in" sub="Welcome back. Your documents are ready." />
+      <AuthHead title="Log in" />
       <LoginForm />
       <AuthFoot>
         Forgot your password? <a href="/forgot-password" className="text-accent">Get help</a>

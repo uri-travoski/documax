@@ -1,6 +1,6 @@
 import { Brand } from "@/components/brand";
 
-export function AuthHead({ title, sub }: { title: string; sub: string }) {
+export function AuthHead({ title, sub }: { title: string; sub?: string }) {
   return (
     <div className="flex flex-col items-center gap-4 text-center">
       <Brand large />
@@ -8,7 +8,7 @@ export function AuthHead({ title, sub }: { title: string; sub: string }) {
         <h1 className="font-display text-[1.714rem] font-semibold tracking-tight text-ink">
           {title}
         </h1>
-        <p className="mt-2 text-ink-muted">{sub}</p>
+        {sub && <p className="mt-2 text-ink-muted">{sub}</p>}
       </div>
     </div>
   );

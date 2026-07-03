@@ -17,9 +17,12 @@ export function Brand({ large = false }: { large?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2 text-ink">
       <span className="text-accent">
-        <BrandMark size={large ? 28 : 22} />
+        <BrandMark size={large ? 44 : 22} />
       </span>
-      <span className={`font-display font-semibold ${large ? "text-xl" : "text-base"}`}>
+      <span
+        className={`font-display font-semibold leading-none ${large ? "" : "text-base"}`}
+        style={large ? { fontSize: "2rem", paddingTop: "4px" } : undefined}
+      >
         DocuMax
       </span>
     </span>
