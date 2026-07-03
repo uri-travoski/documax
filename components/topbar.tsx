@@ -27,7 +27,7 @@ function ThemeItem() {
   );
 }
 
-export function TopBar() {
+export function TopBar({ isAdmin }: { isAdmin: boolean }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -72,10 +72,12 @@ export function TopBar() {
           </button>
           {menuOpen && (
             <div className="menu">
-              <Link className="menu-item" href="/settings" onClick={() => setMenuOpen(false)}>
-                <Gear size={16} />
-                Settings
-              </Link>
+              {isAdmin && (
+                <Link className="menu-item" href="/settings" onClick={() => setMenuOpen(false)}>
+                  <Gear size={16} />
+                  Settings
+                </Link>
+              )}
               <ThemeItem />
               <div className="menu-sep" />
               <button

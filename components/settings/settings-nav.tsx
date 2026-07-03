@@ -3,6 +3,7 @@
 import {
   ChatCircleDots,
   EnvelopeSimple,
+  Key,
   Lightning,
   Robot,
   SlidersHorizontal,
@@ -20,6 +21,7 @@ const SECTIONS = [
   { href: "/settings/taxonomy", label: "Taxonomy", icon: Tag, admin: false },
   { href: "/settings/rules", label: "Rules", icon: Lightning, admin: true },
   { href: "/settings/users", label: "Users", icon: UsersThree, admin: true },
+  { href: "/settings/agents", label: "AI Agents", icon: Key, admin: true },
   { href: "/settings/preferences", label: "Preferences", icon: SlidersHorizontal, admin: false },
   { href: "/settings/account", label: "Account", icon: UserCircle, admin: false },
 ];

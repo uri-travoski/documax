@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth/guards";
 import { tabCounts } from "@/lib/documents/list";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  await requireUser();
+  const user = await requireUser();
   const counts = await tabCounts();
   return (
     <DialogProvider>
@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           Skip to content
         </a>
         <CommandPalette />
-        <TopBar />
+        <TopBar isAdmin={user.role === "admin"} />
         <TabStrip counts={counts} />
         <FilterPanel />
         <main className="content" id="main">
