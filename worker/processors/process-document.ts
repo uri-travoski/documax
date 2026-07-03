@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import type { Job } from "bullmq";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { chatCompletion, createEmbedding, visionMessages } from "../../lib/ai/client";
 import { classifyDocument } from "../../lib/ai/classify";
 import { getActiveEmbeddingsProvider, withProvider } from "../../lib/ai/providers";
@@ -25,6 +26,52 @@ async function stage<T>(name: string, fn: () => Promise<T>): Promise<T> {
     return await fn();
   } catch (e) {
     throw new Error(`${name}: ${e instanceof Error ? e.message : e}`);
+  }
+}
+
+// Raised when a document's extracted text matches an existing one (the same
+// document re-arriving as different bytes). The arrival has already been merged
+// into the original and removed, so the pipeline just stops.
+class DuplicateDocumentError extends Error {
+  constructor(public originalPublicId: string) {
+    super(`content duplicate of ${originalPublicId}`);
+  }
+}
+
+const MIN_DEDUP_CHARS = 64; // too little text collides by chance — don't dedup it
+const normalizeText = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
+
+// Byte-hash dedup already runs at ingest. This catches the same document as
+// DIFFERENT bytes (re-export/re-scan) once its text is known: claim the text
+// hash via the UNIQUE column; a conflict means an earlier copy owns it, so move
+// this arrival's provenance onto that copy and delete this one.
+async function mergeIfDuplicateText(
+  doc: DocumentRow,
+  extracted: string | null,
+  driver: Awaited<ReturnType<typeof getDriverForProvider>>,
+): Promise<string | null> {
+  const norm = extracted ? normalizeText(extracted) : "";
+  if (norm.length < MIN_DEDUP_CHARS) return null;
+  const textHash = createHash("sha256").update(norm).digest("hex");
+  try {
+    await db.update(documents).set({ textHash }).where(eq(documents.id, doc.id));
+    return null; // uniquely ours
+  } catch (e) {
+    const code = (e as { code?: string }).code ?? (e as { cause?: { code?: string } }).cause?.code;
+    if (code !== "23505") {
+      console.warn(`[dedup] doc ${doc.id} text-hash non-fatal: ${e instanceof Error ? e.message : e}`);
+      return null; // never block processing on a dedup hiccup
+    }
+    const [orig] = await db
+      .select({ id: documents.id, publicId: documents.publicId })
+      .from(documents)
+      .where(and(eq(documents.textHash, textHash), ne(documents.id, doc.id)))
+      .limit(1);
+    if (!orig) return null;
+    await db.update(ingestionEvents).set({ documentId: orig.id }).where(eq(ingestionEvents.documentId, doc.id));
+    await db.delete(documents).where(eq(documents.id, doc.id));
+    await driver.delete(doc.storageKey).catch(() => {});
+    return orig.publicId;
   }
 }
 
@@ -69,6 +116,10 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
       updatedAt: new Date(),
     })
     .where(eq(documents.id, doc.id));
+
+  // ---- content dedup: same document, different bytes ----
+  const duplicateOf = await mergeIfDuplicateText(doc, extracted, driver);
+  if (duplicateOf) throw new DuplicateDocumentError(duplicateOf);
 
   // ---- classify (chat provider; even extraction-less docs get suggestions
   // from filename/sender context — never reject) ----
@@ -172,6 +223,11 @@ export async function processDocument(job: Job<ProcessJobData>): Promise<void> {
     await runRules(documentId);
     console.log(`[process] doc ${documentId}: ai_processed`);
   } catch (e) {
+    if (e instanceof DuplicateDocumentError) {
+      // already merged into the original and removed — the job is done
+      console.log(`[dedup] doc ${documentId}: merged into ${e.originalPublicId} (same content), removed`);
+      return;
+    }
     const message = e instanceof Error ? e.message : String(e);
     // BullMQ v5: inside the processor attemptsMade counts PRIOR attempts
     // (0 on the first run) — verified empirically; the failed event sees it

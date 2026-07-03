@@ -36,6 +36,13 @@
       "when": 1783023484758,
       "tag": "0004_rules_engine",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1783046871616,
+      "tag": "0005_text_hash_dedup",
+      "breakpoints": true
     }
   ]
 }

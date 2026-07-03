@@ -170,6 +170,10 @@ export const documents = pgTable(
     vendor: text("vendor"), // AI-extracted, user-editable (e.g. "Woolworths")
     rulesAppliedAt: timestamp("rules_applied_at", { withTimezone: true }),
     appliedRules: jsonb("applied_rules"), // string[] snapshot of rule names that fired
+    // hash of normalized extracted text — catches the same document re-arriving
+    // as different bytes (re-export/re-scan). NULL for empty/too-short text;
+    // Postgres UNIQUE treats NULLs as distinct so many NULLs coexist.
+    textHash: text("text_hash").unique(),
     aiSummary: text("ai_summary"),
     aiConfidence: integer("ai_confidence"),
     aiProviderId: integer("ai_provider_id").references(() => aiProviders.id, {
