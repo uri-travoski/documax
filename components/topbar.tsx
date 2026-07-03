@@ -1,6 +1,6 @@
 "use client";
 
-import { Gear, List, Moon, SignOut, Sun } from "@phosphor-icons/react";
+import { BookOpen, Gear, List, Moon, SignOut, Sun } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -72,6 +72,10 @@ export function TopBar({ isAdmin }: { isAdmin: boolean }) {
           </button>
           {menuOpen && (
             <div className="menu">
+              <Link className="menu-item" href="/manual" onClick={() => setMenuOpen(false)}>
+                <BookOpen size={16} />
+                User manual
+              </Link>
               {isAdmin && (
                 <Link className="menu-item" href="/settings" onClick={() => setMenuOpen(false)}>
                   <Gear size={16} />
