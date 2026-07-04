@@ -413,6 +413,26 @@ export default function ManualPage() {
           them and won&apos;t import or overwrite them. Just don&apos;t delete or move the files DocuMax put there, or it
           won&apos;t be able to open them.
         </div>
+
+        <h3>Deleting a document — and what happens to the file</h3>
+        <p>
+          Deleting a document (an admin action, from its page or a bulk selection) removes it from DocuMax
+          <strong> and deletes the underlying file</strong> from wherever it was stored — on the server, in S3/R2/B2, or
+          in Google Drive. Each document is removed from its own backend, so a mixed library (for example, files that
+          fell back to the server during an outage alongside files in Drive) is cleaned up correctly.
+        </p>
+        <p>
+          <strong>Archiving is not deleting.</strong> <a href="#archive">Archiving</a> only tidies a document out of the
+          main list — the file stays exactly where it is. Only Delete removes files. DocuMax also tidies up on its own
+          during <a href="#dedup">deduplication</a>: when the same document arrives twice, the redundant copy&apos;s file
+          is removed automatically.
+        </p>
+        <div className="manual-note">
+          Storage cleanup is <strong>best-effort</strong>. If the backend can&apos;t be reached at the moment you delete
+          — a bad Drive token, an outage — DocuMax still removes the document from the app and logs a warning; the file
+          may be left behind in storage and would need removing by hand. This is deliberate, so a broken storage backend
+          can never stop you deleting a document.
+        </div>
       </section>
 
       <section id="taxonomy-setup">
