@@ -96,7 +96,7 @@
   --font-size-base: 14px;
 
   /* Layout metrics */
-  --content-max: 950px;
+  --content-max: 1100px;
   --topbar-h: 63px;
   --tabstrip-h: 54px;
   --row-h: 56px;
@@ -350,8 +350,10 @@
   .topbar { height:var(--topbar-h); flex:0 0 auto; width:100%; max-width:var(--content-max); margin:0 auto;
     display:flex; align-items:center; gap:var(--space-3); padding:0 var(--space-5);
     position:relative; z-index:3; background:var(--color-header-bg); color:var(--color-header-fg); }
-  .tabstrip { height:var(--tabstrip-h); flex:0 0 auto; width:100%; max-width:var(--content-max); margin:0 auto;
-    display:flex; align-items:center; gap:var(--space-1); padding:0 var(--space-5);
+  /* +5px space above the tabs, filled with the header colour (not a transparent
+     margin) so the header and tab bars stay one continuous navy block */
+  .tabstrip { height:calc(var(--tabstrip-h) + 5px); flex:0 0 auto; width:100%; max-width:var(--content-max); margin:0 auto;
+    display:flex; align-items:center; gap:var(--space-1); padding:5px var(--space-5) 0;
     position:relative; z-index:2; background:var(--color-header-bg); color:var(--color-header-fg); }
   .topbar::before, .tabstrip::before { content:""; position:absolute; inset:0 -50vw; z-index:-1;
     background:var(--color-header-bg); }
@@ -360,7 +362,7 @@
   .topbar .brand-word { color:var(--color-header-fg); }
 
   .tabs { display:flex; align-items:center; gap:var(--space-1); height:100%; }
-  .tab { position:relative; height:75%; display:inline-flex; align-items:center; gap:var(--space-2);
+  .tab { position:relative; height:80%; align-self:flex-end; display:inline-flex; align-items:center; gap:var(--space-2);
     padding:0 var(--space-4); border:0; background:transparent; cursor:pointer;
     color:var(--color-header-muted); font-size:1rem; font-weight:500; text-decoration:none; }
   .tab:hover { color:var(--color-header-fg); }
@@ -413,7 +415,7 @@
   .doc-sub .taxchip { display:inline-flex; align-items:center; padding:1px 7px;
     border:1px solid #ced4da; border-radius:var(--radius-sm);
     background:#f3f7ff; font-family:var(--font-mono); font-size:0.9rem;
-    line-height:1.5; color:#335b61; white-space:nowrap; }
+    line-height:1.5; color:#324051; white-space:nowrap; }
   /* the light chip + list-border hexes above are light-theme only — adapt them */
   [data-theme="dark"] .doc-sub .taxchip { background:var(--color-bg-subtle); border-color:var(--color-border-strong); color:var(--color-text-secondary); }
   [data-theme="dark"] .doc-list { border-color:var(--color-border-strong); }
@@ -527,7 +529,7 @@
   .tag { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px;
     border:1px solid #ced4da; border-radius:var(--radius-sm);
     font-family:var(--font-mono); font-size:0.929rem; letter-spacing:.01em;
-    color:#335b61; background:#f3f7ff; }
+    color:#324051; background:#f3f7ff; }
   [data-theme="dark"] .tag { background:var(--color-bg-subtle); border-color:var(--color-border-strong); color:var(--color-text-secondary); }
   .tag button { border:0; background:transparent; padding:0; color:var(--color-text-muted); cursor:pointer; }
 
