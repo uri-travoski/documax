@@ -2,7 +2,7 @@ import { requireAdminRequest } from "@/lib/api/admin";
 import { decryptSecret } from "@/lib/crypto";
 import { getSection } from "@/lib/settings";
 import { getWebhookInfo, registerWebhook } from "@/lib/telegram/api";
-import type { TelegramSettings } from "@/lib/telegram/webhook";
+import type { TelegramSettings } from "@/lib/telegram/types";
 
 export async function GET(request: Request) {
   const { error } = await requireAdminRequest(request);

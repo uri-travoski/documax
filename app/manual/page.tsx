@@ -316,10 +316,26 @@ export default function ManualPage() {
           phone. It&apos;s also how reminders can reach you.
         </p>
         <p>
-          <strong>How:</strong> create a Telegram bot (via BotFather) and paste its token under <em>Settings → Telegram</em>,
-          then register the webhook. Add the Telegram accounts allowed to send — only allow-listed senders are accepted, so
-          strangers can&apos;t push files into your library.
+          <strong>How:</strong> create a Telegram bot (via BotFather) and paste its token under <em>Settings → Telegram</em>.
+          Add the Telegram accounts allowed to send — only allow-listed senders are accepted, so strangers can&apos;t push
+          files into your library. Then pick how updates reach DocuMax with the <strong>Delivery</strong> setting:
         </p>
+        <ul>
+          <li>
+            <strong>Webhook</strong> — Telegram pushes each message to DocuMax. Fast, but it needs a
+            <strong> public HTTPS URL</strong> (set <span className="manual-kbd">APP_BASE_URL</span>); saving the token
+            auto-registers it.
+          </li>
+          <li>
+            <strong>Long-polling</strong> — the worker connects <em>out</em> to Telegram and pulls updates, so it needs
+            <strong> no public URL at all</strong> and works behind Tailscale, a home NAT or any firewall. Just keep the
+            worker running; switching to this mode removes any registered webhook automatically.
+          </li>
+        </ul>
+        <div className="manual-note">
+          Long-polling is the one to choose for a private install reachable only over something like Tailscale — there is
+          nothing to expose to the internet. Webhook suits installs that already have a public HTTPS address.
+        </div>
       </section>
 
       <section id="storage-setup">

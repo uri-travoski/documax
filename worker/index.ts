@@ -3,6 +3,7 @@
 import { Queue, Worker } from "bullmq";
 import { connection, PROCESS_QUEUE, REEMBED_QUEUE } from "../lib/queue";
 import { getSection } from "../lib/settings";
+import { reconcileTelegramPoller, stopTelegramPoller } from "../lib/telegram/poller";
 import { pollImapOnce, type EmailSettings } from "./processors/imap-poll";
 import { runLifecycleOnce } from "./processors/lifecycle";
 import { processDocument } from "./processors/process-document";
@@ -78,11 +79,21 @@ async function bootstrapSchedules(): Promise<void> {
 }
 bootstrapSchedules().catch((e) => console.error(`[worker] schedule bootstrap failed: ${e.message}`));
 
+// Telegram long-poller (only runs when Settings → Telegram mode is "polling").
+// Reconciled on boot and every 20s so mode/token changes apply without a
+// restart. Unlike webhooks this needs no public URL — good for Tailscale/NAT.
+const reconcileTelegram = () =>
+  reconcileTelegramPoller().catch((e) => console.error(`[telegram] reconcile failed: ${e instanceof Error ? e.message : e}`));
+reconcileTelegram();
+const telegramTimer = setInterval(reconcileTelegram, 20_000);
+
 console.log(`[worker] consuming ${PROCESS_QUEUE}, concurrency 3`);
 
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, async () => {
     console.log(`[worker] ${sig} — closing`);
+    clearInterval(telegramTimer);
+    stopTelegramPoller();
     await Promise.all([worker.close(), reembedWorker.close(), imapWorker.close(), ...cronWorkers.map((w) => w.close())]);
     process.exit(0);
   });

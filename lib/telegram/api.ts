@@ -33,3 +33,22 @@ export async function getWebhookInfo(token: string): Promise<WebhookInfo | null>
   const res = await tgCall<WebhookInfo>(token, "getWebhookInfo");
   return res.ok ? (res.result ?? null) : null;
 }
+
+// Long-polling requires no webhook to be set (else getUpdates 409s).
+export async function deleteWebhook(token: string): Promise<void> {
+  await tgCall(token, "deleteWebhook", { drop_pending_updates: false });
+}
+
+export type TgUpdate = { update_id: number; message?: unknown };
+
+// One long-poll: blocks up to timeoutSec for new messages. offset acks
+// everything below it, so advancing offset past a processed update_id stops
+// Telegram redelivering it.
+export async function getUpdates(token: string, offset: number, timeoutSec: number): Promise<TgUpdate[]> {
+  const res = await tgCall<TgUpdate[]>(token, "getUpdates", {
+    offset,
+    timeout: timeoutSec,
+    allowed_updates: ["message"],
+  });
+  return res.ok ? (res.result ?? []) : [];
+}

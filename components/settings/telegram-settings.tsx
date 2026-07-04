@@ -4,7 +4,14 @@ import { X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { FormRow, jsonHeaders, SaveButton, useSave } from "@/components/settings/ui";
 
-type Status = { token_set: boolean; registered: boolean; url?: string; pending?: number; lastError?: string | null };
+type Status = {
+  token_set: boolean;
+  registered: boolean;
+  url?: string;
+  pending?: number;
+  lastError?: string | null;
+  mode?: "webhook" | "polling";
+};
 type Sender = { publicId: string; telegramId: string; username: string | null; note: string | null };
 
 export function TelegramSettings() {
@@ -26,12 +33,37 @@ export function TelegramSettings() {
     reload();
   }, [reload]);
 
+  const mode = status?.mode ?? "webhook";
+  const changeMode = async (m: "webhook" | "polling") => {
+    await fetch("/api/settings/telegram", { method: "PUT", headers: jsonHeaders, body: JSON.stringify({ mode: m }) });
+    reload();
+  };
+
   return (
     <>
       <div className="settings-head">
         <h2>Telegram</h2>
-        <p>Whitelisted senders message your bot and files land in the Inbox. Saving the token auto-registers the webhook — it needs a public HTTPS URL.</p>
+        <p>Whitelisted senders message your bot and files land in the Inbox.</p>
       </div>
+
+      <FormRow
+        label="Delivery"
+        description={
+          mode === "polling"
+            ? "The worker pulls updates from Telegram — no public URL needed. Works behind Tailscale/NAT; just keep the worker running."
+            : "Telegram pushes updates to a public HTTPS webhook URL (set APP_BASE_URL)."
+        }
+      >
+        <div className="flex gap-2">
+          <button type="button" className={`filter-chip${mode === "webhook" ? " is-on" : ""}`} onClick={() => changeMode("webhook")}>
+            Webhook
+          </button>
+          <button type="button" className={`filter-chip${mode === "polling" ? " is-on" : ""}`} onClick={() => changeMode("polling")}>
+            Long-polling
+          </button>
+        </div>
+      </FormRow>
+
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -47,6 +79,7 @@ export function TelegramSettings() {
         <FormRow label="Bot token" description={status?.token_set ? "A token is stored — leave blank to keep it." : "From @BotFather."}>
           <input className="input input--mono w-72" type="password" value={token} onChange={(e) => setToken(e.target.value)} />
         </FormRow>
+        {mode === "webhook" && (
         <FormRow
           label="Webhook"
           description={
@@ -75,7 +108,8 @@ export function TelegramSettings() {
             </button>
           )}
         </FormRow>
-        {registerMsg && <p className="help">{registerMsg}</p>}
+        )}
+        {registerMsg && mode === "webhook" && <p className="help">{registerMsg}</p>}
         <div className="mt-4 flex justify-end"><SaveButton state={tokenSave.state}>Save token</SaveButton></div>
       </form>
 
