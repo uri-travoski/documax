@@ -25,6 +25,12 @@ export async function GET(request: Request) {
       forcePathStyle: s.s3?.forcePathStyle ?? false,
       secretAccessKey_set: Boolean(s.s3?.secretAccessKeyEnc),
     },
+    gdrive: {
+      clientId: s.gdrive?.clientId ?? "",
+      folderId: s.gdrive?.folderId ?? "",
+      clientSecret_set: Boolean(s.gdrive?.clientSecretEnc),
+      refreshToken_set: Boolean(s.gdrive?.refreshTokenEnc),
+    },
   });
 }
 
@@ -35,7 +41,7 @@ export async function PUT(request: Request) {
   if (!body || typeof body !== "object") {
     return Response.json({ error: "Invalid body." }, { status: 400 });
   }
-  const provider = body.provider === "s3" ? "s3" : "local";
+  const provider = body.provider === "s3" || body.provider === "gdrive" ? body.provider : "local";
 
   const current = await getSection<StorageSettings>("storage");
   const s3in = body.s3 ?? {};
@@ -52,6 +58,20 @@ export async function PUT(request: Request) {
       : {}),
   };
 
-  await mergeSection<StorageSettings>("storage", { provider, s3 });
+  const gin = body.gdrive ?? {};
+  const gdrive = {
+    ...current.gdrive,
+    ...(typeof gin.clientId === "string" ? { clientId: gin.clientId.trim() } : {}),
+    ...(typeof gin.folderId === "string" ? { folderId: gin.folderId.trim() } : {}),
+    // blank secret keeps the stored ciphertext
+    ...(typeof gin.clientSecret === "string" && gin.clientSecret.length > 0
+      ? { clientSecretEnc: encryptSecret(gin.clientSecret) }
+      : {}),
+    ...(typeof gin.refreshToken === "string" && gin.refreshToken.length > 0
+      ? { refreshTokenEnc: encryptSecret(gin.refreshToken) }
+      : {}),
+  };
+
+  await mergeSection<StorageSettings>("storage", { provider, s3, gdrive });
   return Response.json({ ok: true });
 }

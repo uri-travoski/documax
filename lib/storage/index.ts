@@ -2,9 +2,23 @@
 // compiles lib/** as CommonJS without Next's path mapping).
 import { decryptSecret } from "../crypto";
 import { getSection } from "../settings";
+import { GDriveDriver } from "./gdrive";
 import { LocalDriver } from "./local";
 import { S3Driver } from "./s3";
 import type { StorageDriver, StorageSettings } from "./types";
+
+async function buildGDriveDriver(): Promise<GDriveDriver> {
+  const { gdrive } = await getSection<StorageSettings>("storage");
+  if (!gdrive?.clientId || !gdrive.clientSecretEnc || !gdrive.refreshTokenEnc) {
+    throw new Error("Google Drive storage is not configured (Settings → Storage)");
+  }
+  return new GDriveDriver({
+    clientId: gdrive.clientId,
+    clientSecret: decryptSecret(gdrive.clientSecretEnc),
+    refreshToken: decryptSecret(gdrive.refreshTokenEnc),
+    folderId: gdrive.folderId,
+  });
+}
 
 async function buildS3Driver(): Promise<S3Driver> {
   const { s3 } = await getSection<StorageSettings>("storage");
@@ -24,7 +38,9 @@ async function buildS3Driver(): Promise<S3Driver> {
 // for NEW uploads: the currently selected backend
 export async function getActiveDriver(): Promise<StorageDriver> {
   const { provider } = await getSection<StorageSettings>("storage");
-  return provider === "s3" ? buildS3Driver() : new LocalDriver();
+  if (provider === "s3") return buildS3Driver();
+  if (provider === "gdrive") return buildGDriveDriver();
+  return new LocalDriver();
 }
 
 // for READS: each document remembers its own backend, so a storage-setting
@@ -32,5 +48,6 @@ export async function getActiveDriver(): Promise<StorageDriver> {
 export async function getDriverForProvider(provider: string): Promise<StorageDriver> {
   if (provider === "local") return new LocalDriver();
   if (provider === "s3") return buildS3Driver();
+  if (provider === "gdrive") return buildGDriveDriver();
   throw new Error(`Unknown storage provider: ${provider}`);
 }
