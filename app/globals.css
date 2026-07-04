@@ -523,10 +523,12 @@
   .field-edit { opacity:0; border:0; background:transparent; padding:0; cursor:pointer;
     color:var(--color-text-muted); transition:opacity .1s ease; }
   .field-row:hover .field-edit, .field-edit:focus-visible { opacity:1; }
+  /* same design/colours as the document-list taxchip; size kept per page */
   .tag { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px;
-    border:1px solid var(--color-border-strong); border-radius:var(--radius-sm);
+    border:1px solid #ced4da; border-radius:var(--radius-sm);
     font-family:var(--font-mono); font-size:0.929rem; letter-spacing:.01em;
-    color:var(--color-text-primary); background:var(--color-bg-subtle); }
+    color:#335b61; background:#f3f7ff; }
+  [data-theme="dark"] .tag { background:var(--color-bg-subtle); border-color:var(--color-border-strong); color:var(--color-text-secondary); }
   .tag button { border:0; background:transparent; padding:0; color:var(--color-text-muted); cursor:pointer; }
 
   /* pipeline timeline */
