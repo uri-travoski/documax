@@ -104,8 +104,8 @@ export default function ManualPage() {
       <section id="settings-tour">
         <h2>Settings</h2>
         <p>
-          Settings is where the administrator sets the app up: AI providers, Mail, Telegram, Taxonomy, Rules, Users, AI
-          Agents, APIs, and Preferences. It is <strong>admin-only</strong> — regular users never see it, because in a
+          Settings is where the administrator sets the app up: AI providers, Mail, Telegram, Storage, Taxonomy, Rules,
+          Users, AI Agents, APIs, and Preferences. It is <strong>admin-only</strong> — regular users never see it, because in a
           household app one person owns the configuration and everyone else just uses it. Each section is covered under
           <a href="#ai-setup"> Setting up</a>.
         </p>
@@ -320,6 +320,99 @@ export default function ManualPage() {
           then register the webhook. Add the Telegram accounts allowed to send — only allow-listed senders are accepted, so
           strangers can&apos;t push files into your library.
         </p>
+      </section>
+
+      <section id="storage-setup">
+        <h2>Setting up · Storage</h2>
+        <p>
+          <strong>Why:</strong> by default your files live on the DocuMax server itself. If you&apos;d rather keep them
+          in your own cloud — an S3-compatible bucket or your personal Google Drive — Storage points DocuMax at it.
+        </p>
+        <p>
+          <strong>How:</strong> under <em>Settings → Storage</em> (admin only) pick one of three backends. Changing the
+          backend affects <strong>new uploads only</strong> — every document records where it was saved, so existing
+          files keep opening no matter how often you switch.
+        </p>
+
+        <h3>On this server (default)</h3>
+        <p>
+          Files are stored on the server&apos;s document volume, organised into per-year folders. Nothing to configure —
+          this is where a fresh install keeps everything.
+        </p>
+
+        <h3>S3 / R2 / B2</h3>
+        <p>
+          Any S3-compatible object store works through one driver. Use the <strong>preset</strong> buttons (AWS S3,
+          Cloudflare&nbsp;R2, Backblaze&nbsp;B2) to prefill the endpoint pattern and region, then enter your
+          <strong> bucket</strong>, <strong>access key ID</strong> and <strong>secret</strong>. Leave <em>Endpoint</em>
+          blank for AWS S3; turn on <strong>Path-style URLs</strong> for Backblaze&nbsp;B2 or MinIO (leave it off for
+          AWS&nbsp;S3 and R2). The secret is encrypted before it is stored and is never shown again.
+        </p>
+
+        <h3>Google Drive (personal account)</h3>
+        <p>
+          Stores documents in a folder of your own Google Drive. This is for a <strong>personal</strong> Google account,
+          not a Workspace account. Because a self-hosted install usually runs over plain HTTP, you connect by
+          <strong> pasting credentials</strong> rather than the in-browser sign-in flow (which needs HTTPS). One-time
+          setup:
+        </p>
+        <ol>
+          <li>In the Google Cloud console, create a project and <strong>enable the Google Drive API</strong>.</li>
+          <li>
+            Configure the <strong>OAuth consent screen</strong> for an external/personal account and
+            <strong> publish</strong> it. If you leave it in &ldquo;Testing&rdquo;, Google expires the refresh token
+            after 7 days and storage will start failing.
+          </li>
+          <li>
+            Create an <strong>OAuth client ID</strong> and note the <strong>Client ID</strong> and
+            <strong> Client secret</strong>.
+          </li>
+          <li>
+            Get a <strong>refresh token</strong> — the quickest way is the{" "}
+            <a href="https://developers.google.com/oauthplayground" target="_blank" rel="noreferrer noopener">
+              OAuth&nbsp;2.0 Playground
+            </a>
+            : open its settings, tick &ldquo;Use your own OAuth credentials&rdquo;, paste your Client ID and secret,
+            authorise the <span className="manual-kbd">drive.file</span> scope as your Google account, then exchange the
+            code for a refresh token.
+          </li>
+          <li>
+            In Google Drive, create (or pick) the folder DocuMax should use and copy its <strong>Folder ID</strong> from
+            the folder&apos;s URL. Leave it blank to use the Drive root.
+          </li>
+          <li>
+            Paste the Client ID, Client secret, Refresh token and Folder ID into <em>Settings → Storage → Google
+            Drive</em> and Save.
+          </li>
+        </ol>
+        <p>
+          Use <strong>Save &amp; test connection</strong> to verify — DocuMax writes, reads and deletes a tiny test file
+          and reports any problem. An <span className="manual-kbd">invalid_grant</span> error means the refresh token has
+          expired or was revoked, so mint a fresh one.
+        </p>
+
+        <div className="manual-note">
+          <strong>If a store stops working, nothing is lost.</strong> When a remote backend fails while a document is
+          arriving (a bad token, an outage), DocuMax automatically saves that document <strong>on the server</strong>
+          instead and shows a warning banner across the app. The banner stays until you fix the connection (a successful
+          test) or switch back to <em>On this server</em>; uploads resume going to the remote store as soon as it works
+          again.
+        </div>
+
+        <h3>How files are named and organised</h3>
+        <p>
+          On the server and in S3/R2/B2, files are bucketed into <strong>per-year folders</strong> with a unique id for a
+          name. In Google Drive, all documents live in the <strong>one folder</strong> you chose, and each file is given
+          a <strong>human-readable name</strong> once the AI has read it — the document date plus its name, e.g.{" "}
+          <span className="manual-kbd">2026-05-01 Acme Corp cloud hosting invoice.pdf</span>. If the AI can&apos;t name a
+          document, that file keeps a neutral <span className="manual-kbd">yyyy/uuid</span> name instead.
+        </p>
+        <div className="manual-note">
+          DocuMax only ever touches files it created — it finds them by a hidden marker, not by their name — and it never
+          scans your Drive folder for new files. So you can safely drop your own files into that folder: DocuMax ignores
+          them and won&apos;t import or overwrite them. Just don&apos;t delete or move the files DocuMax put there, or it
+          won&apos;t be able to open them.
+        </div>
       </section>
 
       <section id="taxonomy-setup">

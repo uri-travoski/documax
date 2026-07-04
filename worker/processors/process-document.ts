@@ -163,6 +163,22 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
       })
       .where(eq(documents.id, doc.id));
     await linkTaxonomy(doc.id, classification);
+
+    // Give the stored file a human-readable name where the backend supports it
+    // (Google Drive). Only when the AI produced a name — otherwise the file
+    // keeps its yyyy/uuid key. Non-fatal: a rename hiccup never fails the doc.
+    if (classification.document_name && driver.setDisplayName) {
+      const ext = doc.storageKey.match(/\.[^./]+$/)?.[0] ?? "";
+      const base = classification.document_name
+        .replace(/[/\\\r\n\t]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 180);
+      const displayName = `${classification.document_date ? `${classification.document_date} ` : ""}${base}${ext}`;
+      await driver
+        .setDisplayName(doc.storageKey, displayName)
+        .catch((e) => console.warn(`[rename] doc ${doc.id} display-name failed: ${e instanceof Error ? e.message : e}`));
+    }
   });
 
   // (thumbnails removed — the UI renders a colour-by-type file icon instead)

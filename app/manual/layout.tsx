@@ -38,6 +38,7 @@ const NAV: { group: string; items: [string, string][] }[] = [
       ["ai-setup", "AI providers"],
       ["email-setup", "Email"],
       ["telegram-setup", "Telegram"],
+      ["storage-setup", "Storage"],
       ["taxonomy-setup", "Taxonomy"],
       ["users-setup", "Users & roles"],
       ["agents-setup", "AI Agents & the API"],

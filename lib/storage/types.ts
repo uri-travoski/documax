@@ -13,6 +13,10 @@ export interface StorageDriver {
   delete(key: string): Promise<void>;
   // local returns a relative HMAC-token URL; s3 a real presigned URL
   getSignedUrl(key: string, opts?: SignedUrlOptions): Promise<string>;
+  // optional: give the stored object a human-readable display name where the
+  // backend supports it without changing its lookup key (Google Drive). No-op
+  // elsewhere — local/S3 are addressed by key and never browsed directly.
+  setDisplayName?(key: string, name: string): Promise<void>;
 }
 
 export type S3Settings = {
@@ -37,4 +41,7 @@ export type StorageSettings = {
   provider?: StorageProvider;
   s3?: S3Settings;
   gdrive?: GDriveSettings;
+  // Set when a remote store failed and ingestion fell back to local storage.
+  // Cleared when the admin switches to local or a connection test succeeds.
+  fallback?: { from: string; at: string } | null;
 };

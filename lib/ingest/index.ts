@@ -5,8 +5,10 @@ import { eq } from "drizzle-orm";
 import { db } from "../db";
 import { documents, ingestionEvents } from "../db/schema";
 import { enqueueProcessDocument } from "../queue";
-import { getSection } from "../settings";
+import { getSection, mergeSection } from "../settings";
 import { getActiveDriver } from "../storage";
+import { LocalDriver } from "../storage/local";
+import type { StorageDriver, StorageProvider, StorageSettings } from "../storage/types";
 
 export type IngestChannel = "web" | "email" | "telegram";
 
@@ -93,8 +95,33 @@ export async function ingestFile(input: IngestInput): Promise<IngestResult> {
   const publicId = randomUUID();
   const ext = sourceExt(input.filename);
   const storageKey = `${new Date().getFullYear()}/${publicId}${ext ? `.${ext}` : ""}`;
-  const driver = await getActiveDriver();
-  await driver.put(storageKey, input.bytes, input.mimeType);
+
+  // Store on the active backend. If a remote backend (S3/Drive) fails, fall
+  // back to local so the document is never lost, and raise a flag the UI warns
+  // the admin about until they fix or switch storage. A successful remote store
+  // clears any stale flag.
+  const cfg = await getSection<StorageSettings>("storage");
+  const configured: StorageProvider = cfg.provider ?? "local";
+  let storedProvider: StorageProvider = configured;
+  let storeDriver: StorageDriver;
+  try {
+    storeDriver = await getActiveDriver();
+    await storeDriver.put(storageKey, input.bytes, input.mimeType);
+    if (configured !== "local" && cfg.fallback) {
+      await mergeSection<StorageSettings>("storage", { fallback: null });
+    }
+  } catch (err) {
+    if (configured === "local") throw err; // local itself failed — a real error
+    storeDriver = new LocalDriver();
+    await storeDriver.put(storageKey, input.bytes, input.mimeType);
+    storedProvider = "local";
+    await mergeSection<StorageSettings>("storage", {
+      fallback: { from: configured, at: new Date().toISOString() },
+    });
+    console.error(
+      `[ingest] ${configured} storage failed, saved locally instead: ${err instanceof Error ? err.message : err}`,
+    );
+  }
 
   let documentId: number;
   try {
@@ -107,7 +134,7 @@ export async function ingestFile(input: IngestInput): Promise<IngestResult> {
         mimeType: input.mimeType,
         sourceExt: ext,
         sizeBytes: input.bytes.length,
-        storageProvider: driver.provider,
+        storageProvider: storedProvider,
         storageKey,
         processingStatus: "ingesting",
       })
@@ -119,7 +146,7 @@ export async function ingestFile(input: IngestInput): Promise<IngestResult> {
       (e as { cause?: { code?: string } }).cause?.code;
     if (code === "23505") {
       // lost a same-hash race — the other insert owns the document
-      await driver.delete(storageKey);
+      await storeDriver.delete(storageKey);
       const [winner] = await db
         .select({ id: documents.id, publicId: documents.publicId })
         .from(documents)

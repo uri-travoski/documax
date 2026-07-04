@@ -72,6 +72,12 @@ export async function PUT(request: Request) {
       : {}),
   };
 
-  await mergeSection<StorageSettings>("storage", { provider, s3, gdrive });
+  await mergeSection<StorageSettings>("storage", {
+    provider,
+    s3,
+    gdrive,
+    // choosing local clears any fallback warning
+    ...(provider === "local" ? { fallback: null } : {}),
+  });
   return Response.json({ ok: true });
 }

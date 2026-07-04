@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { authenticate, forbidden, unauthorized } from "@/lib/auth/guards";
+import { mergeSection } from "@/lib/settings";
 import { getDriverForProvider } from "@/lib/storage";
+import type { StorageSettings } from "@/lib/storage/types";
 
 // Verifies a provider's SAVED config by writing, reading back, and deleting a
 // tiny test object. Save the settings first, then test.
@@ -21,6 +23,8 @@ export async function POST(request: Request) {
     const back = await driver.get(key);
     await driver.delete(key);
     if (back.toString("utf8") !== marker) throw new Error("read-back mismatch");
+    // storage works — clear any fallback warning
+    await mergeSection<StorageSettings>("storage", { fallback: null });
     return Response.json({ ok: true });
   } catch (e) {
     return Response.json({ ok: false, error: e instanceof Error ? e.message : "Connection failed." });

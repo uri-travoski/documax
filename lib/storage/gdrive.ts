@@ -71,7 +71,10 @@ export class GDriveDriver implements StorageDriver {
 
   private async findId(key: string): Promise<string | null> {
     const token = await accessToken(this.cfg);
-    const q = [`name = '${key.replace(/'/g, "\\'")}'`, "trashed = false"];
+    const esc = key.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    // Look up by our private marker, not the display name — so lookups survive
+    // renaming and never match a file a user dropped into the folder.
+    const q = [`appProperties has { key='dmxKey' and value='${esc}' }`, "trashed = false"];
     if (this.cfg.folderId) q.push(`'${this.cfg.folderId}' in parents`);
     const url = `${API}/files?q=${encodeURIComponent(q.join(" and "))}&fields=files(id)&pageSize=1&spaces=drive`;
     const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
@@ -82,7 +85,13 @@ export class GDriveDriver implements StorageDriver {
 
   async put(key: string, bytes: Buffer, mime?: string): Promise<void> {
     const token = await accessToken(this.cfg);
-    const meta = { name: key, ...(this.cfg.folderId ? { parents: [this.cfg.folderId] } : {}) };
+    // initial name is the yyyy/uuid key; the worker renames it to a readable
+    // name after classification. dmxKey is our private lookup marker.
+    const meta = {
+      name: key,
+      appProperties: { dmxKey: key },
+      ...(this.cfg.folderId ? { parents: [this.cfg.folderId] } : {}),
+    };
     const boundary = `documax-${randomBytes(8).toString("hex")}`;
     const head = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${mime || "application/octet-stream"}\r\n\r\n`;
     const body = Buffer.concat([Buffer.from(head, "utf8"), bytes, Buffer.from(`\r\n--${boundary}--`, "utf8")]);
@@ -119,6 +128,19 @@ export class GDriveDriver implements StorageDriver {
       exp: Math.floor(Date.now() / 1000) + (opts.ttlSeconds ?? DEFAULT_TTL_SECONDS),
     });
     return `/api/files/gdrive?token=${encodeURIComponent(token)}`;
+  }
+
+  // rename the Drive file for human browsing; the lookup key (dmxKey) is unchanged
+  async setDisplayName(key: string, name: string): Promise<void> {
+    const id = await this.findId(key);
+    if (!id) return;
+    const token = await accessToken(this.cfg);
+    const res = await fetch(`${API}/files/${id}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) throw new Error(`Drive rename failed (${res.status})`);
   }
 }
 
