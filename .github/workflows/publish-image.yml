@@ -1,7 +1,7 @@
 name: Publish image to GHCR
 
 # Builds the Docker image and pushes it to GHCR on every version tag (v*), so
-# docker-compose.standalone.yml can pull it on any server. Uses the built-in
+# docker-compose.yml can pull it on any server. Uses the built-in
 # GITHUB_TOKEN — no PAT needed for the repo's own namespace. The package is
 # created private by default; make it public in the repo's Packages settings if
 # you want servers to pull without `docker login ghcr.io`.

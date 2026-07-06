@@ -1,6 +1,8 @@
+name: documax
+
 services:
   migrate:
-    image: ${DOCUMAX_IMAGE:-ghcr.io/OWNER/documax:latest}
+    image: ${DOCUMAX_IMAGE:-ghcr.io/uri-travoski/documax:latest}
     command: ["node", "worker/dist/worker/migrate.js"]
     env_file: .env
     environment:
@@ -8,11 +10,12 @@ services:
       # otherwise (see docs/gotchas.md) — required on every service.
       NODE_OPTIONS: "--dns-result-order=ipv4first --no-network-family-autoselection"
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     restart: "no"
 
   app:
-    image: ${DOCUMAX_IMAGE:-ghcr.io/OWNER/documax:latest}
+    image: ${DOCUMAX_IMAGE:-ghcr.io/uri-travoski/documax:latest}
     env_file: .env
     environment:
       NODE_OPTIONS: "--dns-result-order=ipv4first --no-network-family-autoselection"
@@ -28,7 +31,7 @@ services:
     restart: unless-stopped
 
   worker:
-    image: ${DOCUMAX_IMAGE:-ghcr.io/OWNER/documax:latest}
+    image: ${DOCUMAX_IMAGE:-ghcr.io/uri-travoski/documax:latest}
     command: ["node", "worker/dist/worker/index.js"]
     env_file: .env
     environment:
@@ -50,6 +53,11 @@ services:
       POSTGRES_DB: documax
       POSTGRES_USER: documax
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U documax -d documax"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     ports:
       # loopback-only, for host tooling (psql, backups, drizzle-kit)
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
