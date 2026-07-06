@@ -14,6 +14,7 @@ export const API_CATALOG: ApiGroup[] = [
       { method: "POST", path: "/api/documents/approve", desc: "Approve documents into the library. Body { publicIds: [...] }.", access: "agent" },
       { method: "POST", path: "/api/documents/reprocess", desc: "Re-run extraction, AI classification and rules. Body { publicIds: [...] }.", access: "agent" },
       { method: "POST", path: "/api/documents/{id}/retry", desc: "Retry a failed document.", access: "agent" },
+      { method: "GET", path: "/api/documents/export?types=&categories=&users=&vendor=&amountMin=&amountMax=&dateFrom=&dateTo=", desc: "Download the filtered library as CSV — every matching row across all pages, not just one page. Query params match the list filters.", access: "agent" },
       { method: "DELETE", path: "/api/documents/{id}", desc: "Delete a document and its file.", access: "admin" },
       { method: "POST", path: "/api/documents/delete", desc: "Bulk delete. Body { publicIds: [...] }.", access: "admin" },
     ],

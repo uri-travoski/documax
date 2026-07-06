@@ -1,0 +1,90 @@
+# Standalone stack for a remote server — pulls the prebuilt image from GHCR (no
+# source checkout, no build here) and keeps all data in Docker-managed named
+# volumes, so a fresh host runs the whole app with one command.
+#
+# 1. Publish the image. Pushing a version tag (v*) builds and pushes it via
+#    .github/workflows/publish-image.yml. To publish by hand instead, from a
+#    machine with the source:
+#        docker build -t ghcr.io/OWNER/documax:latest .
+#        echo "$GHCR_TOKEN" | docker login ghcr.io -u OWNER --password-stdin
+#        docker push ghcr.io/OWNER/documax:latest
+#
+# 2. On the target server — copy just this file + a filled .env (from
+#    .env.example), set DOCUMAX_IMAGE to the tag you pushed, then:
+#        docker login ghcr.io          # only if the GHCR package is private
+#        docker compose -f docker-compose.standalone.yml pull
+#        docker compose -f docker-compose.standalone.yml up -d
+#
+# Required in .env: DOCUMAX_IMAGE, POSTGRES_PASSWORD, APP_ENCRYPTION_KEY,
+# APP_SESSION_SECRET (and APP_BASE_URL for the Telegram webhook). Terminate TLS
+# at a reverse proxy in front of the app in production (see security.md).
+
+x-documax: &documax
+  image: ${DOCUMAX_IMAGE:-ghcr.io/OWNER/documax:latest}
+  env_file: .env
+  environment:
+    # IPv4-first: undici/DNS on hosts with dead IPv6 egress black-holes
+    # otherwise (see docs/gotchas.md) — required on every service.
+    NODE_OPTIONS: "--dns-result-order=ipv4first --no-network-family-autoselection"
+  restart: unless-stopped
+
+services:
+  migrate:
+    <<: *documax
+    command: ["node", "worker/dist/worker/migrate.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    <<: *documax
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    volumes:
+      - documents:/data/documents
+
+  worker:
+    <<: *documax
+    command: ["node", "worker/dist/worker/index.js"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    volumes:
+      - documents:/data/documents
+
+  postgres:
+    # stock postgres:18 lacks pgvector; PG18 data dir moved, so the mount target
+    # is /var/lib/postgresql (NOT .../data) — see docs/gotchas.md. Not published
+    # to the host, so it can't collide with a Postgres you already run there.
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_DB: documax
+      POSTGRES_USER: documax
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U documax -d documax"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - postgres:/var/lib/postgresql
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    volumes:
+      - redis:/data
+    restart: unless-stopped
+
+volumes:
+  documents:
+  postgres:
+  redis:

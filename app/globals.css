@@ -405,6 +405,16 @@
   .group-label { font-size:0.786rem; font-weight:500; letter-spacing:.06em; text-transform:uppercase;
     color:var(--color-text-muted); padding:var(--space-4) 0 var(--space-2); }
 
+  /* ---- Pagination ---- */
+  .pagination { display:flex; align-items:center; justify-content:center; flex-wrap:wrap;
+    gap:var(--space-1); padding:var(--space-5) 0 var(--space-2); }
+  .pagination .page-num { min-width:36px; padding:0 10px; color:var(--color-text-secondary); }
+  .pagination .page-num:hover { background:var(--color-bg-subtle); color:var(--color-text-primary); }
+  .pagination .page-num.is-current { background:var(--color-accent-default);
+    color:var(--color-text-on-accent); font-weight:600; }
+  .pagination .is-disabled { opacity:0.4; pointer-events:none; }
+  .pagination .page-ellipsis { padding:0 var(--space-1); color:var(--color-text-muted); }
+
   /* ---- Document rows ---- */
   .doc-list { display:flex; flex-direction:column; background:var(--color-bg-surface);
     border:1px solid #ced4da; border-radius:var(--radius-lg); overflow:hidden; }

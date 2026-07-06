@@ -1,8 +1,9 @@
 import { Files } from "@phosphor-icons/react/dist/ssr";
 import { DocList } from "@/components/doc-list";
 import { LiveRefresh } from "@/components/live-refresh";
+import { Pagination } from "@/components/pagination";
 import { EmptyState } from "@/components/states";
-import { listDocuments, type ListFilters } from "@/lib/documents/list";
+import { countDocuments, listDocuments, PAGE_SIZE, type ListFilters } from "@/lib/documents/list";
 
 export const metadata = { title: "All Documents — DocuMax" };
 
@@ -28,7 +29,24 @@ export default async function AllDocumentsPage({ searchParams }: { searchParams:
     filters.vendor || filters.amountMin != null || filters.amountMax != null ||
     filters.dateFrom || filters.dateTo;
 
-  const rows = await listDocuments("all", filters);
+  // Export the current filtered view — only offered when a filter is active.
+  const exportParams = new URLSearchParams();
+  for (const k of ["types", "categories", "users", "vendor", "amountMin", "amountMax", "dateFrom", "dateTo"] as const) {
+    const v = one(p[k]);
+    if (v) exportParams.set(k, v);
+  }
+  const exportHref = active ? `/api/documents/export?${exportParams}` : undefined;
+
+  const total = await countDocuments("all", filters);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(Math.max(1, Number(one(p.page)) || 1), totalPages);
+  const rows = await listDocuments("all", filters, page);
+
+  const suffix = active ? " matching filters" : "";
+  const countLabel =
+    total > PAGE_SIZE
+      ? `Showing ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + rows.length} of ${total}${suffix}`
+      : `${total} document${total === 1 ? "" : "s"}${suffix}`;
 
   return (
     <>
@@ -40,10 +58,10 @@ export default async function AllDocumentsPage({ searchParams }: { searchParams:
             : "Approve documents from the Inbox and they build your searchable library here."}
         </EmptyState>
       ) : (
-        <DocList
-          rows={rows}
-          countLabel={`${rows.length} document${rows.length === 1 ? "" : "s"}${active ? " matching filters" : ""}`}
-        />
+        <>
+          <DocList rows={rows} countLabel={countLabel} exportHref={exportHref} />
+          <Pagination page={page} totalPages={totalPages} />
+        </>
       )}
     </>
   );

@@ -45,6 +45,35 @@ echo "DOCUMAX_IMAGE=documax:local" >> .env
 docker compose up -d
 ```
 
+### Deploy on another server (pull from GHCR)
+
+`docker-compose.standalone.yml` is a single self-contained file for a remote host:
+it **pulls the prebuilt image** from GHCR (set `DOCUMAX_IMAGE`) and keeps all data
+in Docker-managed named volumes — no source checkout, no host paths, no published
+Postgres port to clash with a local one. Copy just that file plus a filled `.env`
+to the server, then:
+
+```sh
+docker login ghcr.io   # only if the GHCR package is private
+docker compose -f docker-compose.standalone.yml up -d
+```
+
+The image has to be on GHCR first. Pushing a version tag builds and pushes it
+automatically via `.github/workflows/publish-image.yml`
+(`v1.2.3` → `ghcr.io/<owner>/documax:1.2.3` + `:1.2` + `:latest`):
+
+```sh
+git tag v0.28.5 && git push origin v0.28.5
+```
+
+Or publish by hand from a machine with the source:
+
+```sh
+docker build -t ghcr.io/OWNER/documax:latest .
+echo "$GHCR_TOKEN" | docker login ghcr.io -u OWNER --password-stdin
+docker push ghcr.io/OWNER/documax:latest
+```
+
 ### Channels
 
 - **Email**: point Settings → Mail at a dedicated IMAP mailbox. Attachments
@@ -56,7 +85,8 @@ docker compose up -d
   real public https domain), then whitelist each sender's numeric user id.
 - **API**: create a key under Settings (admin) and call the REST API with
   `Authorization: Bearer <key>` — e.g. `POST /api/documents` (multipart) to
-  upload, `GET /api/search?q=…`.
+  upload, `GET /api/search?q=…`, `GET /api/documents/export?types=…` for a
+  filtered CSV of the library.
 
 ### Operations
 
@@ -100,6 +130,6 @@ documents its env and companion containers.
 
 Next.js App Router + Tailwind (design tokens from `DESIGN.md`) · PostgreSQL 18
 with pgvector (FTS + semantic hybrid search) · BullMQ on Redis · a standalone
-Node worker for the pipeline (extract → classify → thumbnail → embed),
+Node worker for the pipeline (extract → classify → embed),
 ingestion polling and daily jobs · local-disk or S3-compatible storage with
 per-document backends.

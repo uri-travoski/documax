@@ -98,3 +98,25 @@ Dockerfile (root-then-drop entrypoint), GHCR images, self-host README, e2e smoke
 (upload → pipeline → approve → search), final states/a11y pass
 (focus, reduced-motion, aria-live, AA contrast).
 **Verify:** `docker compose up` from README alone on a clean host reaches the wizard.
+
+## Post-v1 additions
+Shipped after the Phase 0–14 v1 line; each built, verified, version-tagged. Details in
+`../README.md`, `../DESIGN.md` and the in-app manual (`app/manual`).
+
+- **Rules engine** — the deferred prototype screen wired up: post-AI `when… then…`
+  automation, top-to-bottom two-pass evaluation, first-match-wins singles + accumulating
+  multis (`lib/rules`, migration `0004_rules_engine`).
+- **Storage backends** — Settings → Storage: Local / S3-R2-B2 / personal Google Drive,
+  per-document backend, automatic local fallback + warning when a remote store fails.
+- **Telegram long-polling** — a no-public-URL delivery mode alongside webhooks (the worker
+  pulls updates; works behind NAT/Tailscale), reconciled on a timer.
+- **List pagination** — Inbox, All Documents and Expiring Soon page at 100/row with a
+  numbered pager and an honest "Showing X–Y of N" count; navigation preserves filters.
+  **Verify:** 450-doc set paginates to 5 disjoint, complete pages.
+- **CSV export** — All Documents exports the full filtered set (all pages, never the
+  100-row view cap) as CSV when a filter is active; also `GET /api/documents/export`.
+  **Verify:** 280 filtered receipts export while the list shows 100.
+- **Thumbnails & the inline preview pane removed** — list rows and cards now lead with a
+  colour-coded file-type icon (no pdfjs/canvas raster path); the detail page previews
+  images and PDFs on demand in a modal. Migration `0002_drop_thumbnail_key` drops the
+  column. Supersedes the thumbnail/preview-pane work in Phases 5, 9 and 10 above.

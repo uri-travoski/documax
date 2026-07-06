@@ -53,6 +53,10 @@ export default function ManualPage() {
           Select one or more rows to <strong>Approve</strong>, <strong>Reprocess</strong>, or <strong>Delete</strong> them
           together. Approving moves a document into your library; nothing leaves the Inbox until you say so.
         </p>
+        <p>
+          A busy Inbox is split into pages of 100; a numbered pager sits at the foot of the list and the count shows how
+          many are waiting to review in total.
+        </p>
       </section>
 
       <section id="library">
@@ -63,6 +67,20 @@ export default function ManualPage() {
           vendor. Filters combine, so &quot;Medical documents for Maya between March and June&quot; is a few clicks.
         </p>
         <p>Here the right-hand column shows the document date and, when set, the expiry date; the AI-confidence pill is hidden (it only matters while reviewing).</p>
+        <p>
+          <strong>Pages.</strong> A large library is split into pages of 100, with a numbered pager at the foot of the
+          list. The count reads <em>&quot;Showing 1–100 of 340 matching filters&quot;</em>, so you always know the true size of
+          what you filtered, not just what fits on screen. Moving between pages keeps your filters. (The Inbox and
+          Expiring&nbsp;Soon lists page the same way.)
+        </p>
+        <p>
+          <strong>Export to CSV.</strong> Whenever a filter is active, an <strong>Export&nbsp;CSV</strong> button appears
+          next to the count. It downloads <em>every</em> matching document — the whole filtered set across all pages, not
+          just the page you&apos;re looking at — as a spreadsheet with one row each: name, type, categories, users, vendor,
+          document and expiry dates, amount, currency, channel, status, and id. So filtering to &quot;Receipts in 2025&quot; and
+          exporting gives you all of them, even if that runs to hundreds. The same export is available to an AI Agent over
+          the API at <code>GET /api/documents/export</code> with the same filter parameters.
+        </p>
       </section>
 
       <section id="expiring">
@@ -70,7 +88,7 @@ export default function ManualPage() {
         <p>
           A focused list of approved documents whose expiry date falls within the next <strong>60 days</strong>, most urgent
           first. It&apos;s the page to skim when you want to know &quot;what do I need to renew?&quot; Reminders go out by email and
-          Telegram regardless of whether you visit.
+          Telegram regardless of whether you visit. Like the other lists, it paginates at 100 per page.
         </p>
       </section>
 

@@ -4,10 +4,12 @@ import { db } from "@/lib/db";
 import {
   categories,
   documentCategories,
+  documentOwners,
   documents,
   documentTypeLinks,
   documentTypes,
   ingestionEvents,
+  owners,
 } from "@/lib/db/schema";
 import { getSection } from "@/lib/settings";
 
@@ -51,7 +53,7 @@ export type ListFilters = {
 };
 
 const EXPIRING_HORIZON_DAYS = 60;
-const PAGE_SIZE = 100;
+export const PAGE_SIZE = 100;
 
 async function timezone(): Promise<string> {
   const general = await getSection<{ timezone?: string }>("general");
@@ -174,7 +176,16 @@ export async function listDocumentTypes() {
   return db.select({ id: documentTypes.id, name: documentTypes.name }).from(documentTypes).orderBy(asc(documentTypes.name));
 }
 
-export async function listDocuments(tab: Tab, filters: ListFilters = {}): Promise<DocRowDto[]> {
+// Total rows matching a tab + filters (for pagination). Same `tabWhere` as the
+// list, so page count and export count agree.
+export async function countDocuments(tab: Tab, filters: ListFilters = {}): Promise<number> {
+  const tz = await timezone();
+  const today = ymd(new Date(), tz);
+  const [row] = await db.select({ n: count() }).from(documents).where(tabWhere(tab, today, filters));
+  return row.n;
+}
+
+export async function listDocuments(tab: Tab, filters: ListFilters = {}, page = 1): Promise<DocRowDto[]> {
   const tz = await timezone();
   const today = ymd(new Date(), tz);
 
@@ -183,7 +194,8 @@ export async function listDocuments(tab: Tab, filters: ListFilters = {}): Promis
     .from(documents)
     .where(tabWhere(tab, today, filters))
     .orderBy(tab === "expiring" ? asc(documents.expiryDate) : desc(documents.createdAt))
-    .limit(PAGE_SIZE);
+    .limit(PAGE_SIZE)
+    .offset((Math.max(1, page) - 1) * PAGE_SIZE);
 
   const ids = rows.map((r) => r.id);
   const typeLinks = ids.length
@@ -233,4 +245,84 @@ export async function listDocuments(tab: Tab, filters: ListFilters = {}): Promis
       group: groupLabel(doc.createdAt, today, tz),
     };
   });
+}
+
+// Flat, raw-value rows for CSV export. Same `tabWhere` filters as the list (so
+// the export matches exactly what the user is looking at) but NO 100-row cap —
+// exporting a filtered set that spills past a page must not silently truncate.
+export type ExportRow = {
+  name: string;
+  type: string;
+  categories: string;
+  owners: string;
+  vendor: string;
+  documentDate: string;
+  expiryDate: string;
+  amount: string;
+  currency: string;
+  channel: string;
+  status: string;
+  publicId: string;
+};
+
+export async function listDocumentsForExport(tab: Tab, filters: ListFilters = {}): Promise<ExportRow[]> {
+  const tz = await timezone();
+  const today = ymd(new Date(), tz);
+
+  const rows = await db
+    .select()
+    .from(documents)
+    .where(tabWhere(tab, today, filters))
+    .orderBy(tab === "expiring" ? asc(documents.expiryDate) : desc(documents.createdAt));
+
+  const ids = rows.map((r) => r.id);
+  if (ids.length === 0) return [];
+
+  const typeLinks = await db
+    .select({ documentId: documentTypeLinks.documentId, name: documentTypes.name })
+    .from(documentTypeLinks)
+    .innerJoin(documentTypes, eq(documentTypeLinks.typeId, documentTypes.id))
+    .where(inArray(documentTypeLinks.documentId, ids));
+  const categoryLinks = await db
+    .select({ documentId: documentCategories.documentId, name: categories.name })
+    .from(documentCategories)
+    .innerJoin(categories, eq(documentCategories.categoryId, categories.id))
+    .where(inArray(documentCategories.documentId, ids))
+    .orderBy(asc(categories.name));
+  const ownerLinks = await db
+    .select({ documentId: documentOwners.documentId, name: owners.name })
+    .from(documentOwners)
+    .innerJoin(owners, eq(documentOwners.ownerId, owners.id))
+    .where(inArray(documentOwners.documentId, ids))
+    .orderBy(asc(owners.name));
+  const channels = await db
+    .select({
+      documentId: ingestionEvents.documentId,
+      channel: sql<string>`(array_agg(${ingestionEvents.channel} ORDER BY ${ingestionEvents.id}))[1]`,
+    })
+    .from(ingestionEvents)
+    .where(inArray(ingestionEvents.documentId, ids))
+    .groupBy(ingestionEvents.documentId);
+
+  const typeByDoc = new Map(typeLinks.map((l) => [l.documentId, l.name]));
+  const catsByDoc = new Map<number, string[]>();
+  for (const l of categoryLinks) catsByDoc.set(l.documentId, [...(catsByDoc.get(l.documentId) ?? []), l.name]);
+  const ownersByDoc = new Map<number, string[]>();
+  for (const l of ownerLinks) ownersByDoc.set(l.documentId, [...(ownersByDoc.get(l.documentId) ?? []), l.name]);
+  const channelByDoc = new Map(channels.map((c) => [c.documentId, c.channel]));
+
+  return rows.map((doc) => ({
+    name: doc.name ?? doc.originalFilename,
+    type: typeByDoc.get(doc.id) ?? "",
+    categories: (catsByDoc.get(doc.id) ?? []).join("; "),
+    owners: (ownersByDoc.get(doc.id) ?? []).join("; "),
+    vendor: doc.vendor ?? "",
+    documentDate: doc.documentDate ?? "",
+    expiryDate: doc.expiryDate ?? "",
+    amount: doc.amount ?? "",
+    currency: doc.currency ?? "",
+    channel: channelByDoc.get(doc.id) ?? "",
+    status: statusTextFor(doc).label,
+    publicId: doc.publicId,
+  }));
 }

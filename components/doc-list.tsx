@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowClockwise, Check, Trash } from "@phosphor-icons/react";
+import { ArrowClockwise, Check, DownloadSimple, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -122,6 +122,7 @@ export function DocList({
   canDelete = false,
   showConfidence = false,
   countLabel,
+  exportHref,
 }: {
   rows: DocRowDto[];
   grouped?: boolean;
@@ -129,6 +130,7 @@ export function DocList({
   canDelete?: boolean;
   showConfidence?: boolean;
   countLabel: string;
+  exportHref?: string;
 }) {
   const router = useRouter();
   const { confirm } = useDialog();
@@ -207,7 +209,15 @@ export function DocList({
   return (
     <>
       <div className="list-head">
-        <span className="count">{countLabel}</span>
+        <div className="flex items-center gap-3">
+          <span className="count">{countLabel}</span>
+          {exportHref && (
+            <a className="btn btn--ghost btn--sm" href={exportHref} aria-label="Export filtered documents as CSV">
+              <DownloadSimple size={15} />
+              Export CSV
+            </a>
+          )}
+        </div>
         {selected.size > 0 && (
           <div className="bulkbar">
             <span className="sel">{selected.size} selected</span>

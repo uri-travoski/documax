@@ -119,16 +119,18 @@ is always that gate.
 
 ### Content-focused means
 
-1. **Thumbnails everywhere.** Every list row and card leads with a visual preview — a real
-   raster for PDFs and images, a typed extension tile for office and unknown files. Users
-   recognize documents by sight, not by reading filenames.
-2. **The detail page is preview-first.** A large document preview pane is the hero;
-   metadata is an editable sidebar beside it, with extracted text below.
+1. **File-type icons everywhere.** Every list row and card leads with a colour-coded
+   file-type icon (keyed on the extension), so documents are recognizable at a glance
+   without reading filenames. (Rasterized thumbnails were dropped in favour of typed icons —
+   no canvas or LibreOffice dependency, nothing to generate or store.)
+2. **The detail page is metadata-first with preview on demand.** Editable metadata leads; a
+   **Preview** button opens the file in a modal (inline for images and PDFs, download-to-view
+   otherwise) and **Download** saves it, with the AI summary and extracted text below.
 3. **A pipeline you can see.** The detail page shows the processing timeline — received →
    stored → text extracted → classified → embedded → ready for review — with per-stage
    status and the actual error message on failure. Reliability is shown, not implied by a
    spinner.
-4. **Search from anywhere.** Cmd-K opens instant search; results show thumbnails and
+4. **Search from anywhere.** Cmd-K opens instant search; results show file-type icons and
    matched snippets, plus recent documents when the query is empty.
 
 ### Structure and screens
@@ -147,16 +149,20 @@ All screens exist in the prototype (`~/dms-ui/screens/`) in light and dark, desk
   (skippable) → storage (local default, S3 optional) → email/Telegram ingestion
   (skippable) → done. Everything after the admin account is skippable; the app is usable
   with just one AI provider.
-- **Inbox** — the triage spine. Date-grouped rows, thumbnail-led, with a datastrip of the
+- **Inbox** — the triage spine. Date-grouped rows, icon-led, with a datastrip of the
   two most useful extracted values (expiry, amount…), source channel, owner, and a status
   chip. One-click Approve; bulk select via the bulkbar.
 - **All Documents** — the library. Same row anatomy plus filters (type, category, owner,
-  tag, channel, lifecycle, date range) and list/grid toggle.
+  tag, channel, lifecycle, date range) and list/grid toggle. Lists paginate at 100/page
+  with a numbered pager and an honest "Showing X–Y of N" count (Inbox and Expiring Soon
+  page the same way); when a filter is active an **Export CSV** action downloads the full
+  filtered set — every matching row across all pages, not just the visible page —
+  also exposed as `GET /api/documents/export`.
 - **Expiring Soon** — approved documents ordered by urgency; expiry chips step through
   warning → danger as the date nears.
 - **Upload** — drag-drop modal, multi-file, per-file progress and per-file failure.
-- **Document detail** — preview pane (zoom/rotate/download toolbar) + editable metadata
-  fields + pipeline timeline + provenance (channel, sender, receiving AI provider) +
+- **Document detail** — a Preview action (opens the file in a modal) + Download, editable
+  metadata fields + pipeline timeline + provenance (channel, sender, receiving AI provider) +
   extracted text. Approve is the primary action for unreviewed documents.
 - **Settings** — sectioned nav (220px): AI Setup, Mail Setup, Telegram Setup, Taxonomy,
   Users, Preferences, Account. The prototype's Rules screen ships post-v1 (§Scope). The
@@ -223,7 +229,7 @@ decoration. Dark mode deepens shadows rather than lightening surfaces.
 ## Shapes
 
 Radii: 4px (inputs, chips, small controls), 6px (buttons, menu items), 8px (cards,
-modals, thumbnails), full (pills, avatars, count badges). Nothing sharp, nothing bubbly —
+modals), full (pills, avatars, count badges). Nothing sharp, nothing bubbly —
 the form language matches the calm personality.
 
 ## Components
@@ -233,7 +239,7 @@ shadcn/ui primitives get restyled to it, not the other way around. Key pieces:
 
 - **Buttons** — primary (teal fill), secondary (surface + border), ghost, danger, icon;
   sm variant for chrome. One primary action per view.
-- **Doc row / doc card** — checkbox target, 40px thumbnail, title + sub-line
+- **Doc row / doc card** — checkbox target, 40px file-type icon, title + sub-line
   (type · owner-avatar · source-channel icon), datastrip (desktop only: two labeled mono
   values), status chip, chevron. The card variant re-stacks the same anatomy for
   mobile/grid.
@@ -260,7 +266,7 @@ shadcn/ui primitives get restyled to it, not the other way around. Key pieces:
 
 ## Do's and Don'ts
 
-- Do lead every document representation with its thumbnail.
+- Do lead every document representation with its file-type icon.
 - Do show real error messages in the UI; "something went wrong" is banned.
 - Do use mono for every date, amount, hash, and key — nowhere else.
 - Do keep color = signal; a screen with nothing wrong should be nearly monochrome.
@@ -328,25 +334,24 @@ Every file is stored and hashed first; extraction is best-effort per type. A fil
 cannot be extracted still becomes an Inbox document with AI-suggested metadata from
 filename + sender context, flagged for manual fill-in.
 
-| Input | Text extraction | Thumbnail |
-|---|---|---|
-| PDF (text layer) | `unpdf` | first-page raster (pdfjs-dist + `@napi-rs/canvas`) |
-| PDF (scanned) | vision LLM (provider-dependent PDF input; failover) | same |
-| DOCX | `mammoth` | typed tile |
-| XLSX / XLS | SheetJS → per-sheet rows as TSV (cap 500 rows/sheet) | typed tile |
-| PPTX | JSZip + slide-XML text | typed tile |
-| PNG / JPG / WEBP | vision LLM (base64 data URL) | `sharp` resize |
-| Unknown | UTF-8 sniff on first 256 KB → text if plausible, else none | typed tile |
+| Input | Text extraction |
+|---|---|
+| PDF (text layer) | `unpdf` |
+| PDF (scanned) | vision LLM (provider-dependent PDF input; failover) |
+| DOCX | `mammoth` |
+| XLSX / XLS | SheetJS → per-sheet rows as TSV (cap 500 rows/sheet) |
+| PPTX | JSZip + slide-XML text |
+| PNG / JPG / WEBP | vision LLM (base64 data URL) |
+| Unknown | UTF-8 sniff on first 256 KB → text if plausible, else none |
 
-- A **typed tile** is the designed placeholder: extension badge + type accent. Honest,
-  and avoids a LibreOffice dependency; a Gotenberg sidecar for real office previews is
-  post-v1.
-- Thumbnails: ~480px WebP, generated in the worker, stored via the StorageDriver under a
-  `thumb/` prefix (`thumbnail_key`). Thumbnail failure is non-fatal (tile fallback).
+- Lists and cards lead with a **colour-coded file-type icon** keyed on the extension — no
+  rasterized thumbnails are generated or stored (dropped to avoid a canvas/LibreOffice
+  dependency; a Gotenberg sidecar for real office previews stays post-v1). On the detail
+  page, images and PDFs get an inline modal preview on demand; other types download to view.
 - The junk filter becomes configurable (min size, extension blocklist; defaults block
   `.ics`, `.vcf`, tiny inline images) since unknown formats are otherwise accepted.
 - New columns vs DocsManager: `source_ext`, `extraction_method`
-  (`pdf-text|docx|xlsx|pptx|vision|text-sniff|none`), `thumbnail_key`.
+  (`pdf-text|docx|xlsx|pptx|vision|text-sniff|none`).
 
 ### AI providers
 
@@ -377,7 +382,7 @@ mapping: match existing; else create (tags) or leave unmapped for review
 ### Processing pipeline (worker)
 
 claim → extract (format matrix) → classify (chat provider, structured output) → persist
-metadata + FTS (`extracted_text_tsv` generated column) → thumbnail (non-fatal) → embed
+metadata + FTS (`extracted_text_tsv` generated column) → embed
 (non-fatal, after persist, own try/catch — an embedding failure never fails an extracted
 document; the vector backfills via re-embed) → finalize `ai_processed`, schedule
 reminders if an expiry date exists.
@@ -392,7 +397,7 @@ pipeline timeline.
   highlighting in results.
 - **Semantic (when embeddings are active):** HNSW index on `embedding`; hybrid ranking
   (FTS + vector). "Find similar" on the document detail page.
-- **Cmd-K palette:** search-as-you-type over both, thumbnail + snippet results, recent
+- **Cmd-K palette:** search-as-you-type over both, file-type-icon + snippet results, recent
   documents on empty query.
 
 ### Reminders & lifecycle
@@ -412,7 +417,7 @@ Ported intact from DocsManager — subtle and proven:
 
 ### Data model (summary)
 
-`documents` (public_id, file_hash UNIQUE, storage_provider/key, thumbnail_key,
+`documents` (public_id, file_hash UNIQUE, storage_provider/key,
 source_ext, extraction_method, processing_status, lifecycle_status, reviewed_at,
 extracted_text + generated tsv, embedding vector(N) + embedding_model + embedded_at,
 ai_confidence, ai_provider_id, ai_vision_provider_id, ai_summary, document_date,
@@ -443,16 +448,17 @@ URL. Idle footprint under ~1 GB.
 
 ## Scope
 
-**v1:** three ingestion channels · full format matrix + thumbnails · multi-provider AI +
+**v1:** three ingestion channels · full format matrix + typed file icons · multi-provider AI +
 separate embeddings provider · Inbox / All Documents / Expiring Soon · document detail
 with preview + pipeline timeline · Cmd-K search (FTS always, semantic when embeddings
 on) · reminders + lifecycle · onboarding wizard · settings (AI, Mail, Telegram, Taxonomy,
 Users, Preferences, Account) · dark mode · REST API + api_user role · docker-compose +
 GHCR + self-host README.
 
-**Post-v1 (explicitly out):** rules engine (screen designed, engine deferred), PWA /
+**Post-v1 (explicitly out):** PWA /
 offline, Gotenberg office previews, chat-with-documents, auto-approve thresholds,
-multi-tenancy, billing.
+multi-tenancy, billing. (The rules engine, listed here at design time, has since been
+built and shipped — see Settings → Rules.)
 
 ## Reliability & verification
 
@@ -484,7 +490,8 @@ Calls made in this design (previously open in the draft):
    UI/UX and intake breadth, not architecture; a rewrite would re-purchase solved
    problems. Single-container SQLite build rejected (weaker search, unproven
    concurrency); AI-first feature expansion rejected for v1 (scope).
-4. **Rules engine deferred to post-v1** even though the prototype screen exists — it was
-   the least-used DocsManager feature and competes with triage for attention.
+4. **Rules engine deferred at v1** even though the prototype screen exists — it was
+   the least-used DocsManager feature and competes with triage for attention. (Built and
+   shipped post-v1 since; see Settings → Rules and the user manual.)
 5. **4-service compose retained** — normal for self-hosters (Paperless-ngx, Immich).
 6. **Same role model** (admin / user / api_user) and REST API in v1.
