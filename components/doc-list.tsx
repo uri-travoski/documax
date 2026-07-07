@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowClockwise, Check, DownloadSimple, Trash } from "@phosphor-icons/react";
+import { ArrowClockwise, Check, DownloadSimple, Trash, User } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -69,7 +69,15 @@ function Row({
               {row.categoryNames.length - 2}+
             </span>
           )}
-          {(row.typeNames.length > 0 || row.categoryNames.length > 0) && row.channel && <span className="vsep" aria-hidden />}
+          {row.userName && (
+            <span className="taxchip" style={{ gap: 4 }} title={`Document user: ${row.userName}`}>
+              <User size={11} weight="fill" style={{ opacity: 0.6 }} />
+              {row.userName}
+            </span>
+          )}
+          {(row.typeNames.length > 0 || row.categoryNames.length > 0 || row.userName) && row.channel && (
+            <span className="vsep" aria-hidden />
+          )}
           {row.channel && (
             <span className="src">
               <ChannelIcon channel={row.channel} />

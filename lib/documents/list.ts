@@ -21,6 +21,7 @@ export type DocRowDto = {
   amountLabel: string | null;
   typeNames: string[];
   categoryNames: string[];
+  userName: string | null;
   channel: string | null;
   ext: string | null;
   status: { label: string; tone: StatusTone };
@@ -213,6 +214,14 @@ export async function listDocuments(tab: Tab, filters: ListFilters = {}, page = 
         .where(inArray(documentCategories.documentId, ids))
         .orderBy(asc(categories.name))
     : [];
+  const ownerLinks = ids.length
+    ? await db
+        .select({ documentId: documentOwners.documentId, name: owners.name })
+        .from(documentOwners)
+        .innerJoin(owners, eq(documentOwners.ownerId, owners.id))
+        .where(inArray(documentOwners.documentId, ids))
+        .orderBy(asc(owners.name))
+    : [];
   const channels = ids.length
     ? await db
         .select({
@@ -228,6 +237,9 @@ export async function listDocuments(tab: Tab, filters: ListFilters = {}, page = 
   for (const l of typeLinks) typesByDoc.set(l.documentId, [...(typesByDoc.get(l.documentId) ?? []), l.name]);
   const catsByDoc = new Map<number, string[]>();
   for (const l of categoryLinks) catsByDoc.set(l.documentId, [...(catsByDoc.get(l.documentId) ?? []), l.name]);
+  // one document user per row (the first, alphabetically) — the list stays scannable
+  const userByDoc = new Map<number, string>();
+  for (const l of ownerLinks) if (!userByDoc.has(l.documentId)) userByDoc.set(l.documentId, l.name);
   const channelByDoc = new Map(channels.map((c) => [c.documentId, c.channel]));
 
   return rows.map((doc) => {
@@ -237,6 +249,7 @@ export async function listDocuments(tab: Tab, filters: ListFilters = {}, page = 
       amountLabel: amountLabelFor(doc.amount, doc.currency),
       typeNames: typesByDoc.get(doc.id) ?? [],
       categoryNames: catsByDoc.get(doc.id) ?? [],
+      userName: userByDoc.get(doc.id) ?? null,
       channel: channelByDoc.get(doc.id) ?? null,
       ext: doc.sourceExt,
       status: statusTextFor(doc),
