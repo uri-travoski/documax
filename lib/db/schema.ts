@@ -214,6 +214,9 @@ export const documents = pgTable(
     reviewedBy: integer("reviewed_by").references(() => users.id, {
       onDelete: "set null",
     }),
+    // set when a human edits metadata or approves the doc; guards against a later
+    // Reprocess/Retry re-deriving AI metadata over hand-curated values
+    curatedAt: timestamp("curated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

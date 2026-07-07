@@ -166,6 +166,10 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
   // ---- classify (chat provider; even extraction-less docs get suggestions
   // from filename/sender context — never reject) ----
   await stage("classify", async () => {
+    // Hand-curated docs (manually edited or approved) keep their metadata: a
+    // Reprocess/Retry re-extracts text + re-embeds but must never re-derive the
+    // AI title / taxonomy / dates over the human's values.
+    if (doc.curatedAt != null || doc.reviewedAt != null) return;
     const [event] = await db
       .select()
       .from(ingestionEvents)
@@ -246,6 +250,8 @@ export async function processDocument(job: Job<ProcessJobData>): Promise<void> {
     console.log(`[process] doc ${documentId}: not claimable, skipping`);
     return;
   }
+  // a human-curated doc is protected from rule-driven metadata changes on reprocess too
+  const curated = claimed[0].curatedAt != null || claimed[0].reviewedAt != null;
 
   try {
     await withTimeout(runPipeline(claimed[0]), JOB_TIMEOUT_MS);
@@ -258,8 +264,9 @@ export async function processDocument(job: Job<ProcessJobData>): Promise<void> {
         updatedAt: new Date(),
       })
       .where(eq(documents.id, documentId));
-    // rules run AFTER AI (the design order: received → AI → rules → review)
-    await runRules(documentId);
+    // rules run AFTER AI (the design order: received → AI → rules → review),
+    // but never on a curated doc — rules can overwrite the human's metadata
+    if (!curated) await runRules(documentId);
     // embeddings are non-essential and can be slow — run them here, past the
     // finalize, so they can never fail an already-classified document
     await embedDocument(documentId);
@@ -284,7 +291,7 @@ export async function processDocument(job: Job<ProcessJobData>): Promise<void> {
       })
       .where(eq(documents.id, documentId));
     // rules still apply on a final AI failure — hence "Failed + Rules applied"
-    if (isFinal) await runRules(documentId);
+    if (isFinal && !curated) await runRules(documentId);
     console.error(`[process] doc ${documentId} attempt ${job.attemptsMade + 1} failed: ${message}`);
     throw e; // hand back to BullMQ for backoff/retry accounting
   }

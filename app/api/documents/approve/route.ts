@@ -20,6 +20,8 @@ export async function POST(request: Request) {
     .set({
       reviewedAt: new Date(),
       reviewedBy: principal.kind === "user" ? principal.user.id : null,
+      // approving curates the doc: a later Reprocess won't re-derive AI metadata
+      curatedAt: new Date(),
       updatedAt: new Date(),
     })
     .where(and(inArray(documents.publicId, publicIds), isNull(documents.reviewedAt)))

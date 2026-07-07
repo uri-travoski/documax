@@ -34,7 +34,9 @@ export async function PATCH(request: Request, { params }: Params) {
   const b = await request.json().catch(() => null);
   if (!b || typeof b !== "object") return Response.json({ error: "Invalid body." }, { status: 400 });
 
-  const set: Partial<typeof documents.$inferInsert> = { updatedAt: new Date() };
+  // any manual edit curates the doc — a later Reprocess/Retry must not re-derive
+  // AI metadata over these hand-set values
+  const set: Partial<typeof documents.$inferInsert> = { updatedAt: new Date(), curatedAt: new Date() };
   if (typeof b.name === "string") set.name = b.name.trim() || null;
   if ("vendor" in b) set.vendor = typeof b.vendor === "string" && b.vendor.trim() ? b.vendor.trim() : null;
   for (const field of ["documentDate", "expiryDate"] as const) {
