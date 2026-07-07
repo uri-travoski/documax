@@ -422,7 +422,7 @@ source_ext, extraction_method, processing_status, lifecycle_status, reviewed_at,
 extracted_text + generated tsv, embedding vector(N) + embedding_model + embedded_at,
 ai_confidence, ai_provider_id, ai_vision_provider_id, ai_summary, document_date,
 expiry_date, amount NUMERIC, currency, timestamps) · `ingestion_events` (channel, sender
-identity, subject, IP) · taxonomy `document_types` / `categories` / `tags` + multi-value
+identity, subject, IP) · taxonomy `document_types` / `categories` / `tags` / `vendors` + multi-value
 link tables (`document_owners`, `document_categories`, `document_type_links`,
 `document_tags`) · `owners` (name, email, telegram_id) · `ai_providers` (capabilities,
 priority, rpm, encrypted key, is_active_embeddings partial-unique) · `settings`

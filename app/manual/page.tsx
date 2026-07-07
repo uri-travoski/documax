@@ -21,7 +21,7 @@ export default function ManualPage() {
         <p>The shape of the app follows the life of a document:</p>
         <ol>
           <li><strong>In</strong> — a file arrives by upload, email, or Telegram.</li>
-          <li><strong>Understood</strong> — the AI extracts the text and suggests a type, categories, vendor, dates and amount.</li>
+          <li><strong>Understood</strong> — the AI extracts the text and suggests types, categories, a vendor, dates and amount.</li>
           <li><strong>Automated</strong> — your rules tidy and tag it automatically.</li>
           <li><strong>Reviewed</strong> — you approve it (or fix the AI first) from the Inbox.</li>
           <li><strong>Kept</strong> — it lives in your library, fully searchable, and is watched for expiry.</li>
@@ -29,7 +29,8 @@ export default function ManualPage() {
         <div className="manual-note">
           <strong>One household, one library.</strong> Everyone signed in sees the same documents and the same settings.
           The first person to sign up is the administrator; everyone else is a regular user. There are no separate
-          workspaces to juggle.
+          workspaces to juggle. (If the operator set a <code>SETUP_TOKEN</code>, that first sign-up asks for it — so a
+          freshly exposed instance can&apos;t be claimed by a stranger before you register.)
         </div>
       </section>
 
@@ -108,7 +109,7 @@ export default function ManualPage() {
         <ul>
           <li><strong>File</strong> — a <em>Preview</em> button (opens the file in a viewer) and a <em>Download</em> button.</li>
           <li><strong>AI summary</strong> and the full <strong>extracted text</strong>, for easy reading.</li>
-          <li><strong>Details</strong> you can edit — name, type, multiple categories, document users, vendor, dates, amount, tags.</li>
+          <li><strong>Details</strong> you can edit — name, types, categories, document users, vendor, dates, amount, tags (types, categories and users can each hold several).</li>
           <li><strong>Pipeline</strong> — a timeline of every processing step (received → stored → text extracted → classified → rules → embedded → approved), so you can see exactly what happened and where anything failed.</li>
           <li><strong>Provenance</strong> — how it arrived, who/what sent it, and which AI provider classified it.</li>
           <li><strong>Similar documents</strong> — near matches by meaning.</li>
@@ -472,15 +473,16 @@ export default function ManualPage() {
       <section id="taxonomy-setup">
         <h2>Setting up · Taxonomy</h2>
         <p>
-          <strong>Why:</strong> types, categories, tags and document users are the vocabulary the AI and your rules file
-          things under. Curating them keeps everything consistent.
+          <strong>Why:</strong> types, categories, vendors, tags and document users are the vocabulary the AI and your
+          rules file things under. Curating them keeps everything consistent.
         </p>
         <p>
           <strong>How:</strong> under <em>Settings → Taxonomy</em>, manage <strong>document types</strong> (Receipt,
-          Invoice, Identity…), <strong>categories</strong> (Household, Medical, Finance…), <strong>tags</strong>, and
-          <strong> document users</strong> — the people a document belongs to (e.g. family members). A document can have
-          several categories and several users. Rules and the AI can create new entries on the fly, but a tidy list up
-          front gives cleaner results.
+          Invoice, Identity…), <strong>categories</strong> (Household, Medical, Finance…), <strong>vendors</strong>
+          (Woolworths, NRMA…), <strong>tags</strong>, and <strong>document users</strong> — the people a document
+          belongs to (e.g. family members). A document can have <strong>several types</strong>, several categories and
+          several users. Vendors self-populate as the AI reads documents; add your own too. Rules and the AI can create
+          new entries on the fly, but a tidy list up front gives cleaner results.
         </p>
       </section>
 

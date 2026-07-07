@@ -120,3 +120,13 @@ Shipped after the Phase 0–14 v1 line; each built, verified, version-tagged. De
   colour-coded file-type icon (no pdfjs/canvas raster path); the detail page previews
   images and PDFs on demand in a modal. Migration `0002_drop_thumbnail_key` drops the
   column. Supersedes the thumbnail/preview-pane work in Phases 5, 9 and 10 above.
+- **Security hardening** (pre-public-launch) — CSP + security headers, safe file serving
+  (untrusted types force-download; S3/R2 proxied same-origin), ingest size caps + a per-job
+  extraction timeout, patched SheetJS, login/register rate limiting, first-run `SETUP_TOKEN`
+  gate, SSRF egress guard, session revocation on password change, boot-time secret checks.
+  See `../security.md`.
+- **Vendors taxonomy** — vendor is a curated list in Settings → Taxonomy (migration
+  `0007` + backfill of existing values); the AI upserts each extracted vendor and users add
+  their own. `documents.vendor` stays free text, so filters/rules/export are unchanged.
+- **Multi-select document type** — a document can carry several types (like categories);
+  `document_type_links` always allowed it, the UI/DTOs/PATCH now use it. No schema change.
