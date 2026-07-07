@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import type { Job } from "bullmq";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
-import { chatCompletion, createEmbedding, visionMessages } from "../../lib/ai/client";
+import { chatCompletion, createEmbedding, imageDataUrl, visionMessages } from "../../lib/ai/client";
 import { classifyDocument } from "../../lib/ai/classify";
 import { getActiveEmbeddingsProvider, withProvider } from "../../lib/ai/providers";
 import { db } from "../../lib/db";
 import { categories, documents, documentTypes, ingestionEvents } from "../../lib/db/schema";
-import { extractText } from "../../lib/extract";
+import { extractText, renderPdfPages } from "../../lib/extract";
 import { applyRules } from "../../lib/rules";
 import { getSection } from "../../lib/settings";
 import { getDriverForProvider } from "../../lib/storage";
@@ -125,14 +125,22 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
       if (bytes.length > MAX_VISION_BYTES) {
         noneReason = `too large for vision extraction (${bytes.length} bytes)`;
       } else {
-        const mime =
-          outcome.source === "pdf" ? "application/pdf" : (doc.mimeType ?? "image/png");
-        const { value, provider } = await withProvider("vision", (p) =>
-          chatCompletion(p, visionMessages(bytes, mime, VISION_INSTRUCTION)),
-        );
-        extracted = value.trim();
-        method = "vision";
-        visionProviderId = provider.id;
+        // Rasterize PDFs to page images so any vision model can OCR them; real
+        // images pass through as a single data URL.
+        const imageUrls =
+          outcome.source === "pdf"
+            ? await renderPdfPages(bytes)
+            : [imageDataUrl(bytes, doc.mimeType ?? "image/png")];
+        if (imageUrls.length === 0) {
+          noneReason = "could not render any PDF pages for vision";
+        } else {
+          const { value, provider } = await withProvider("vision", (p) =>
+            chatCompletion(p, visionMessages(imageUrls, VISION_INSTRUCTION)),
+          );
+          extracted = value.trim();
+          method = "vision";
+          visionProviderId = provider.id;
+        }
       }
     } else {
       noneReason = outcome.reason;

@@ -49,6 +49,27 @@ async function extractPdf(bytes: Buffer): Promise<ExtractionOutcome> {
   return { kind: "text", method: "pdf-text", text: merged };
 }
 
+// Rasterize a scanned/image PDF's pages to PNG data URLs so ANY vision model can
+// OCR them (generic OpenAI-compatible models reject a raw PDF as an image; only
+// a few — e.g. Gemini — accept it). unpdf + @napi-rs/canvas are ESM/native and
+// dynamically imported to stay out of the Next bundle. maxPages bounds cost.
+export async function renderPdfPages(bytes: Buffer, maxPages = 8): Promise<string[]> {
+  const { getDocumentProxy, renderPageAsImage } = await import("unpdf");
+  const canvasImport = () => import("@napi-rs/canvas");
+  const pdf = await getDocumentProxy(new Uint8Array(bytes));
+  const pages = Math.min(pdf.numPages, maxPages);
+  const urls: string[] = [];
+  for (let i = 1; i <= pages; i++) {
+    const url = await renderPageAsImage(new Uint8Array(bytes), i, {
+      canvasImport,
+      scale: 2,
+      toDataURL: true,
+    });
+    urls.push(url as unknown as string);
+  }
+  return urls;
+}
+
 async function extractDocx(bytes: Buffer): Promise<ExtractionOutcome> {
   const mammoth = await import("mammoth");
   const { value } = await mammoth.extractRawText({ buffer: bytes });

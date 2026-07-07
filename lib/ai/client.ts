@@ -42,12 +42,26 @@ export async function chatCompletion(
   messages: ChatMessage[],
   opts: { jsonObject?: boolean; temperature?: number } = {},
 ): Promise<string> {
-  const data = (await post(provider, "/chat/completions", {
+  const body: Record<string, unknown> = {
     model: provider.model,
     messages,
     temperature: opts.temperature ?? 0,
     ...(opts.jsonObject ? { response_format: { type: "json_object" } } : {}),
-  })) as { choices?: Array<{ message?: { content?: unknown } }> };
+  };
+  type ChatData = { choices?: Array<{ message?: { content?: unknown } }> };
+  let data: ChatData;
+  try {
+    data = (await post(provider, "/chat/completions", body)) as ChatData;
+  } catch (e) {
+    // Some models reject a non-default temperature ("only 1 is allowed for this
+    // model") — retry once and let the model use its own default.
+    if (e instanceof Error && /temperature/i.test(e.message)) {
+      delete body.temperature;
+      data = (await post(provider, "/chat/completions", body)) as ChatData;
+    } else {
+      throw e;
+    }
+  }
   const content = data.choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content) {
     throw new Error(`${provider.name}: response had no message content`);
@@ -55,15 +69,19 @@ export async function chatCompletion(
   return content;
 }
 
-// vision extraction: file goes in as a base64 data URL; images work
-// everywhere, PDF input is provider-dependent (failover handles rejects)
-export function visionMessages(bytes: Buffer, mime: string, instruction: string): ChatMessage[] {
+export const imageDataUrl = (bytes: Buffer, mime: string) =>
+  `data:${mime};base64,${bytes.toString("base64")}`;
+
+// vision extraction: one or more image data URLs + an instruction. Scanned PDFs
+// are rasterized to page images upstream (renderPdfPages) so any vision model
+// can OCR them; real images pass through as a single data URL.
+export function visionMessages(imageUrls: string[], instruction: string): ChatMessage[] {
   return [
     {
       role: "user",
       content: [
         { type: "text", text: instruction },
-        { type: "image_url", image_url: { url: `data:${mime};base64,${bytes.toString("base64")}` } },
+        ...imageUrls.map((url) => ({ type: "image_url" as const, image_url: { url } })),
       ],
     },
   ];
