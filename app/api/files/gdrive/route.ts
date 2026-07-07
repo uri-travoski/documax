@@ -1,5 +1,6 @@
 import { getDriverForProvider } from "@/lib/storage";
 import { verifyGDriveToken } from "@/lib/storage/gdrive";
+import { fileServeHeaders } from "@/lib/storage/serve-headers";
 
 // Streams a Google Drive file through the app. Drive has no presigned URLs, so
 // the driver's getSignedUrl hands out an HMAC token that this route verifies,
@@ -11,13 +12,7 @@ export async function GET(request: Request) {
   try {
     const driver = await getDriverForProvider("gdrive");
     const bytes = await driver.get(payload.k);
-    return new Response(new Uint8Array(bytes), {
-      headers: {
-        "Content-Type": payload.m ?? "application/octet-stream",
-        ...(payload.f ? { "Content-Disposition": `inline; filename="${payload.f.replaceAll('"', "")}"` } : {}),
-        "Cache-Control": "private, no-store",
-      },
-    });
+    return new Response(new Uint8Array(bytes), { headers: fileServeHeaders(payload.m, payload.f) });
   } catch {
     return Response.json({ error: "File not found." }, { status: 404 });
   }

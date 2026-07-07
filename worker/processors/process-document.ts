@@ -17,6 +17,34 @@ export type ProcessJobData = { documentId: number };
 const VISION_INSTRUCTION =
   "Transcribe all text in this document exactly as written. Output the raw text only — no commentary, no markup.";
 
+// Bound a single job's wall-clock. Frees the worker slot and marks the doc
+// failed instead of a hung parser / slow provider parking a slot indefinitely.
+// (Note: cannot interrupt a synchronous CPU loop — that's why we also cap input
+// size and vision bytes, and should keep parser deps patched.)
+const JOB_TIMEOUT_MS = 120_000;
+// Cap bytes sent to a vision model (memory + base64 string size + AI cost).
+const MAX_VISION_BYTES = 15 * 1024 * 1024;
+
+// Stored error is shown in the UI — redact absolute paths and URLs (internal
+// filesystem layout / provider endpoints) while keeping the stage prefix and
+// error nature. The raw message still goes to the server log.
+function scrubError(msg: string): string {
+  return msg
+    .replace(/\/(?:data|srv|home|app|root|var|usr|tmp)\/[^\s"']*/g, "<path>")
+    .replace(/https?:\/\/[^\s"']+/g, "<url>")
+    .slice(0, 500);
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) => {
+      const t = setTimeout(() => reject(new Error(`pipeline: timed out after ${ms}ms`)), ms);
+      t.unref?.();
+    }),
+  ]);
+}
+
 type DocumentRow = typeof documents.$inferSelect;
 
 // prefix errors with the failing stage so the pipeline timeline in the UI
@@ -94,14 +122,18 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
       extracted = outcome.text;
       method = outcome.method;
     } else if (outcome.kind === "needs-vision") {
-      const mime =
-        outcome.source === "pdf" ? "application/pdf" : (doc.mimeType ?? "image/png");
-      const { value, provider } = await withProvider("vision", (p) =>
-        chatCompletion(p, visionMessages(bytes, mime, VISION_INSTRUCTION)),
-      );
-      extracted = value.trim();
-      method = "vision";
-      visionProviderId = provider.id;
+      if (bytes.length > MAX_VISION_BYTES) {
+        noneReason = `too large for vision extraction (${bytes.length} bytes)`;
+      } else {
+        const mime =
+          outcome.source === "pdf" ? "application/pdf" : (doc.mimeType ?? "image/png");
+        const { value, provider } = await withProvider("vision", (p) =>
+          chatCompletion(p, visionMessages(bytes, mime, VISION_INSTRUCTION)),
+        );
+        extracted = value.trim();
+        method = "vision";
+        visionProviderId = provider.id;
+      }
     } else {
       noneReason = outcome.reason;
     }
@@ -225,7 +257,7 @@ export async function processDocument(job: Job<ProcessJobData>): Promise<void> {
   }
 
   try {
-    await runPipeline(claimed[0]);
+    await withTimeout(runPipeline(claimed[0]), JOB_TIMEOUT_MS);
     await db
       .update(documents)
       .set({
@@ -253,7 +285,7 @@ export async function processDocument(job: Job<ProcessJobData>): Promise<void> {
       .update(documents)
       .set({
         processingStatus: isFinal ? "failed_ai" : "retrying",
-        processingError: message,
+        processingError: scrubError(message),
         updatedAt: new Date(),
       })
       .where(eq(documents.id, documentId));

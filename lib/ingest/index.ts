@@ -35,8 +35,12 @@ export type IngestResult =
   | { kind: "duplicate"; publicId: string; documentId: number }
   | { kind: "rejected"; reason: string };
 
-type IngestionSettings = { minSizeBytes?: number; blockedExtensions?: string[] };
+type IngestionSettings = { minSizeBytes?: number; maxSizeBytes?: number; blockedExtensions?: string[] };
 const DEFAULT_MIN_SIZE = 512;
+// Hard ceiling for a single file, enforced on EVERY channel (web included).
+// This is a resource guard against memory-exhaustion DoS, not a format
+// rejection, so it deliberately overrides the "never reject web uploads" rule.
+export const DEFAULT_MAX_SIZE = 50 * 1024 * 1024; // 50 MB
 const DEFAULT_BLOCKED = [".ics", ".vcf"];
 
 function sourceExt(filename: string): string | null {
@@ -48,8 +52,13 @@ function sourceExt(filename: string): string | null {
 // Web uploads are a deliberate human act and are never filtered — the
 // product rule is "never reject" (DESIGN.md §Format matrix).
 async function junkReason(input: IngestInput): Promise<string | null> {
-  if (input.channel === "web") return null;
   const cfg = await getSection<IngestionSettings>("ingestion");
+  // size ceiling first — resource guard on all channels, incl. web uploads
+  const maxSize = cfg.maxSizeBytes ?? DEFAULT_MAX_SIZE;
+  if (input.bytes.length > maxSize) {
+    return `Larger than ${maxSize} bytes (over the maximum file size)`;
+  }
+  if (input.channel === "web") return null;
   const blocked = cfg.blockedExtensions ?? DEFAULT_BLOCKED;
   const ext = sourceExt(input.filename);
   if (ext && blocked.includes(`.${ext}`)) return `Blocked extension .${ext}`;

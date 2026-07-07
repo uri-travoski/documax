@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { authenticate, unauthorized } from "@/lib/auth/guards";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
+import { createSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { sessions, users } from "@/lib/db/schema";
 
 // self-service: rename, or change password with the current one
 export async function PATCH(request: Request) {
@@ -24,5 +25,11 @@ export async function PATCH(request: Request) {
   }
   if (Object.keys(set).length === 0) return Response.json({ error: "Nothing to update." }, { status: 400 });
   await db.update(users).set(set).where(eq(users.id, principal.user.id));
+  if (set.passwordHash) {
+    // a password change revokes every existing session (kicks any attacker),
+    // then reissues one for this caller so they stay logged in
+    await db.delete(sessions).where(eq(sessions.userId, principal.user.id));
+    await createSession(principal.user.id);
+  }
   return Response.json({ ok: true });
 }

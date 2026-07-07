@@ -22,6 +22,13 @@ export type EmailSettings = { imap?: ImapSettings; smtp?: Record<string, unknown
 
 export type PollResult = { messages: number; ingested: number; rejected: number; errors: string[] };
 
+// Bound what a single (unauthenticated) inbound message can pull into memory.
+// A message over the cap is marked \Seen and skipped so it can't be re-downloaded
+// every poll (which would be a sustained OOM/crash-loop).
+const MAX_MESSAGE_BYTES = 60 * 1024 * 1024; // 60 MB
+const MAX_ATTACHMENTS = 20;
+const MAX_BODY_CHARS = 256 * 1024;
+
 export async function pollImapOnce(): Promise<PollResult> {
   const { imap } = await getSection<EmailSettings>("email");
   if (!imap?.host || !imap.user || !imap.passwordEnc) {
@@ -47,13 +54,29 @@ export async function pollImapOnce(): Promise<PollResult> {
         try {
           const download = await client.download(String(uid), undefined, { uid: true });
           const chunks: Buffer[] = [];
-          for await (const chunk of download.content) chunks.push(chunk as Buffer);
+          let total = 0;
+          let oversize = false;
+          for await (const chunk of download.content) {
+            total += (chunk as Buffer).length;
+            if (total > MAX_MESSAGE_BYTES) {
+              oversize = true;
+              break;
+            }
+            chunks.push(chunk as Buffer);
+          }
+          if (oversize) {
+            result.rejected++;
+            // do NOT leave UNSEEN — an oversize message must not be re-downloaded forever
+            await client.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true });
+            console.warn(`[imap] uid ${uid} exceeds ${MAX_MESSAGE_BYTES} bytes — skipped`);
+            continue;
+          }
           const parsed = await simpleParser(Buffer.concat(chunks));
           const senderEmail = parsed.from?.value?.[0]?.address ?? undefined;
           const subject = parsed.subject ?? undefined;
 
           let usable = 0;
-          for (const att of parsed.attachments ?? []) {
+          for (const att of (parsed.attachments ?? []).slice(0, MAX_ATTACHMENTS)) {
             const outcome = await ingestFile({
               bytes: att.content,
               filename: att.filename ?? "attachment",
@@ -71,8 +94,8 @@ export async function pollImapOnce(): Promise<PollResult> {
           // no usable attachment -> the body itself becomes the document
           if (usable === 0 || imap.alwaysCaptureBody) {
             const pdf = await renderEmailBodyToPdf({
-              html: typeof parsed.html === "string" ? parsed.html : null,
-              text: parsed.text ?? null,
+              html: typeof parsed.html === "string" ? parsed.html.slice(0, MAX_BODY_CHARS) : null,
+              text: parsed.text ? parsed.text.slice(0, MAX_BODY_CHARS) : null,
               subject,
             });
             const outcome = await ingestFile({

@@ -14,3 +14,6 @@ docs/credentials.md
 # design review artifacts (generated)
 icon-colors-*.png
 icons.png
+
+# private security findings — never commit
+security-review-*.md

@@ -50,7 +50,13 @@ non-resolvable or non-HTTPS host.
       `Secure` cookie deliverable.
 - [ ] Do **not** publish the app port directly to the internet; put the reverse
       proxy in front and, if the app port is published at all, keep it on the
-      loopback/private interface.
+      loopback/private interface. `APP_BIND` defaults to `127.0.0.1` — leave it.
+- [ ] `SETUP_TOKEN` is set (or the admin account is already registered) **before**
+      the port is exposed — otherwise the first anonymous visitor can register as
+      admin. First-run signup requires the matching `setupToken` when this is set.
+- [ ] `ALLOW_PRIVATE_ENDPOINTS` is unset — it disables the SSRF egress guard that
+      blocks admin-configured AI/S3/SMTP/IMAP hosts from pointing at internal
+      addresses and cloud metadata. Set it only on a trusted LAN self-host.
 - [ ] Rotate the test admin password (`admin@documax.test` /
       `documax-test-2026` was a known throwaway) — set a strong one under
       Settings → Account, and use a real admin email.

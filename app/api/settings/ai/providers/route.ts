@@ -3,6 +3,7 @@ import { maskProvider, requireAdminRequest } from "@/lib/api/admin";
 import { encryptSecret } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { aiProviders } from "@/lib/db/schema";
+import { assertPublicUrl } from "@/lib/net/ssrf-guard";
 
 export async function GET(request: Request) {
   const { error } = await requireAdminRequest(request);
@@ -25,6 +26,14 @@ export async function POST(request: Request) {
   if (!name || !/^https?:\/\//.test(baseUrl) || !model || !apiKey) {
     return Response.json(
       { error: "name, baseUrl (http/https), model and apiKey are required." },
+      { status: 400 },
+    );
+  }
+  try {
+    await assertPublicUrl(baseUrl);
+  } catch (e) {
+    return Response.json(
+      { error: `baseUrl rejected: ${e instanceof Error ? e.message : "invalid host"}` },
       { status: 400 },
     );
   }

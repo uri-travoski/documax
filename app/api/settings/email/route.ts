@@ -1,6 +1,7 @@
 import { requireAdminRequest } from "@/lib/api/admin";
 import { encryptSecret } from "@/lib/crypto";
 import type { SmtpSettings } from "@/lib/email/send";
+import { assertPublicHost } from "@/lib/net/ssrf-guard";
 import { getSection, mergeSection } from "@/lib/settings";
 import type { EmailSettings as ImapSection } from "@/worker/processors/imap-poll";
 
@@ -39,6 +40,18 @@ export async function PUT(request: Request) {
   const b = await request.json().catch(() => null);
   if ((!b?.imap || typeof b.imap !== "object") && (!b?.smtp || typeof b.smtp !== "object")) {
     return Response.json({ error: "imap and/or smtp object is required." }, { status: 400 });
+  }
+  for (const host of [b.imap?.host, b.smtp?.host]) {
+    if (typeof host === "string" && host.trim()) {
+      try {
+        await assertPublicHost(host.trim());
+      } catch (e) {
+        return Response.json(
+          { error: `Mail host rejected: ${e instanceof Error ? e.message : "invalid host"}` },
+          { status: 400 },
+        );
+      }
+    }
   }
   const current = await getSection<EmailSection>("email");
   const patch: Partial<EmailSection> = {};

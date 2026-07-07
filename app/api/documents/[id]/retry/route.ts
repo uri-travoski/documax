@@ -1,5 +1,6 @@
 import { eq, inArray, and } from "drizzle-orm";
 import { authenticate, unauthorized } from "@/lib/auth/guards";
+import { noteFailure, rateLimitStatus } from "@/lib/auth/ratelimit";
 import { db } from "@/lib/db";
 import { documents } from "@/lib/db/schema";
 import { requeueProcessDocument } from "@/lib/queue";
@@ -10,6 +11,11 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(request: Request, { params }: Params) {
   const principal = await authenticate(request);
   if (!principal) return unauthorized();
+  const who = principal.kind === "user" ? `u${principal.user.id}` : `k${principal.apiKeyId}`;
+  if ((await rateLimitStatus(`retry:${who}`, 30, 60)) > 0) {
+    return Response.json({ error: "Too many retry requests. Please slow down." }, { status: 429 });
+  }
+  await noteFailure(`retry:${who}`, 60);
   const { id } = await params;
   const updated = await db
     .update(documents)

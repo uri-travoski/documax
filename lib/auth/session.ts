@@ -20,9 +20,14 @@ export async function createSession(userId: number): Promise<void> {
     httpOnly: true,
     sameSite: "lax",
     // Secure by default in production (DocuMax is meant to run behind a TLS
-    // reverse proxy). Set COOKIE_INSECURE=1 ONLY for plain-HTTP LAN testing —
-    // browsers drop Secure cookies over http:// on non-localhost hosts.
-    secure: process.env.COOKIE_INSECURE === "1" ? false : process.env.NODE_ENV === "production",
+    // reverse proxy). COOKIE_INSECURE=1 disables Secure ONLY for plain-HTTP LAN
+    // testing, and is IGNORED when APP_BASE_URL is https:// so it can't
+    // accidentally weaken a real TLS deployment.
+    secure:
+      process.env.COOKIE_INSECURE === "1" &&
+      !(process.env.APP_BASE_URL ?? "").startsWith("https://")
+        ? false
+        : process.env.NODE_ENV === "production",
     path: "/",
     expires: expiresAt,
   });

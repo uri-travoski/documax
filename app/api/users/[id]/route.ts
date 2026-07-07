@@ -2,7 +2,7 @@ import { and, count, eq } from "drizzle-orm";
 import { requireAdminRequest } from "@/lib/api/admin";
 import { hashPassword, passwordProblem } from "@/lib/auth/password";
 import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { sessions, users } from "@/lib/db/schema";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -41,6 +41,11 @@ export async function PATCH(request: Request, { params }: Params) {
   }
   if (Object.keys(set).length === 0) return Response.json({ error: "Nothing to update." }, { status: 400 });
   await db.update(users).set(set).where(eq(users.id, user.id));
+  // an admin password reset (the documented account-compromise remediation)
+  // must invalidate the target's existing sessions
+  if (set.passwordHash) {
+    await db.delete(sessions).where(eq(sessions.userId, user.id));
+  }
   return Response.json({ ok: true });
 }
 

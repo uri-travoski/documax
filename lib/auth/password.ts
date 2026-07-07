@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 
 // bcrypt silently truncates at 72 BYTES (not chars) — enforce, don't truncate
 export const MAX_PASSWORD_BYTES = 72;
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 12;
 
 export function passwordProblem(password: string): string | null {
   if (password.length < MIN_PASSWORD_LENGTH) {

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { aiProviders } from "@/lib/db/schema";
 import { enqueueReembed } from "@/lib/queue";
 import { maskProvider, requireAdminRequest } from "@/lib/api/admin";
+import { assertPublicUrl } from "@/lib/net/ssrf-guard";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -31,7 +32,16 @@ export async function PATCH(request: Request, { params }: Params) {
   const set: Partial<typeof aiProviders.$inferInsert> = { updatedAt: new Date() };
   if (typeof b.name === "string" && b.name.trim()) set.name = b.name.trim();
   if (typeof b.baseUrl === "string" && /^https?:\/\//.test(b.baseUrl.trim())) {
-    set.baseUrl = b.baseUrl.trim().replace(/\/+$/, "");
+    const clean = b.baseUrl.trim().replace(/\/+$/, "");
+    try {
+      await assertPublicUrl(clean);
+    } catch (e) {
+      return Response.json(
+        { error: `baseUrl rejected: ${e instanceof Error ? e.message : "invalid host"}` },
+        { status: 400 },
+      );
+    }
+    set.baseUrl = clean;
   }
   if (typeof b.model === "string" && b.model.trim()) set.model = b.model.trim();
   // blank API key keeps the stored ciphertext (docs/gotchas.md)

@@ -20,6 +20,11 @@ export type ExtractInput = {
 const XLSX_ROW_CAP = 500;
 const SNIFF_BYTES = 256 * 1024;
 const MIN_PDF_TEXT_CHARS = 20;
+// caps to bound memory / AI cost / decompression bombs
+const MAX_EXTRACTED_CHARS = 200 * 1024; // final text sent to store/classify/embed
+const MAX_CELL_CHARS = 2000;
+const MAX_ZIP_ENTRIES = 500;
+const MAX_ZIP_ENTRY_BYTES = 50 * 1024 * 1024; // reject an entry declaring a huge uncompressed size
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp"]);
 const XLSX_EXTS = new Set(["xlsx", "xls"]);
@@ -63,7 +68,7 @@ function extractXlsx(bytes: Buffer): ExtractionOutcome {
     });
     const capped = rows.slice(0, XLSX_ROW_CAP);
     const body = capped
-      .map((row) => row.map((cell) => String(cell ?? "")).join("\t"))
+      .map((row) => row.map((cell) => String(cell ?? "").slice(0, MAX_CELL_CHARS)).join("\t"))
       .join("\n")
       .trim();
     if (body) {
@@ -80,10 +85,16 @@ async function extractPptx(bytes: Buffer): Promise<ExtractionOutcome> {
   const zip = await JSZip.loadAsync(bytes);
   const slideNames = Object.keys(zip.files)
     .filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
-    .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
+    .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]))
+    .slice(0, MAX_ZIP_ENTRIES);
   const parts: string[] = [];
   for (const name of slideNames) {
-    const xml = await zip.files[name].async("string");
+    // zip-bomb guard: skip an entry whose declared uncompressed size is absurd,
+    // before decompressing it into memory (uncompressedSize is read from the
+    // zip directory, no decompression needed).
+    const entry = zip.files[name] as JSZip.JSZipObject & { _data?: { uncompressedSize?: number } };
+    if ((entry._data?.uncompressedSize ?? 0) > MAX_ZIP_ENTRY_BYTES) continue;
+    const xml = await entry.async("string");
     const runs = [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]);
     const slideText = runs.join(" ").replace(/\s+/g, " ").trim();
     if (slideText) parts.push(`# Slide ${name.match(/\d+/)![0]}\n${slideText}`);
@@ -111,7 +122,7 @@ function textSniff(bytes: Buffer): ExtractionOutcome {
   return { kind: "text", method: "text-sniff", text };
 }
 
-export async function extractText(input: ExtractInput): Promise<ExtractionOutcome> {
+async function selectExtractor(input: ExtractInput): Promise<ExtractionOutcome> {
   switch (kindOf(input)) {
     case "pdf":
       return extractPdf(input.bytes);
@@ -126,4 +137,13 @@ export async function extractText(input: ExtractInput): Promise<ExtractionOutcom
     case "unknown":
       return textSniff(input.bytes);
   }
+}
+
+export async function extractText(input: ExtractInput): Promise<ExtractionOutcome> {
+  const outcome = await selectExtractor(input);
+  // bound the text that gets stored, classified, and embedded (cost/latency/memory)
+  if (outcome.kind === "text" && outcome.text.length > MAX_EXTRACTED_CHARS) {
+    return { ...outcome, text: outcome.text.slice(0, MAX_EXTRACTED_CHARS) };
+  }
+  return outcome;
 }

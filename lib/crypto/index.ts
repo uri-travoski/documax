@@ -24,7 +24,9 @@ export function encryptSecret(plaintext: string): string {
 }
 
 export function decryptSecret(encrypted: string): string {
-  const [iv, tag, ciphertext] = encrypted.split(".").map((p) => Buffer.from(p, "base64"));
+  const parts = encrypted.split(".");
+  if (parts.length !== 3) throw new Error("Malformed ciphertext");
+  const [iv, tag, ciphertext] = parts.map((p) => Buffer.from(p, "base64"));
   const decipher = createDecipheriv(ALG, masterKey(), iv);
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");

@@ -126,12 +126,16 @@ export async function loadDocDetail(publicId: string): Promise<DocDetailDto | nu
   } catch {
     fileUrl = null;
   }
+  // Preview kind is decided by the REAL stored mime only, never by sourceExt/
+  // filename — a file named ".pdf" whose bytes/mime are html must not be framed.
+  // SVG is excluded from image preview (it executes script as a document).
   const mime = doc.mimeType?.toLowerCase() ?? "";
-  const previewKind = mime.startsWith("image/")
-    ? ("image" as const)
-    : mime === "application/pdf" || doc.sourceExt === "pdf"
+  const previewKind =
+    mime === "application/pdf"
       ? ("pdf" as const)
-      : ("none" as const);
+      : mime.startsWith("image/") && mime !== "image/svg+xml"
+        ? ("image" as const)
+        : ("none" as const);
 
   // pipeline timeline, derived from stage columns + the stage-prefixed error
   const err = doc.processingError;

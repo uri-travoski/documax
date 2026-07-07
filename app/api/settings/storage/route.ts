@@ -1,5 +1,6 @@
 import { encryptSecret } from "@/lib/crypto";
 import { authenticate, forbidden, unauthorized } from "@/lib/auth/guards";
+import { assertPublicUrl } from "@/lib/net/ssrf-guard";
 import { getSection, mergeSection } from "@/lib/settings";
 import type { StorageSettings } from "@/lib/storage/types";
 
@@ -45,6 +46,16 @@ export async function PUT(request: Request) {
 
   const current = await getSection<StorageSettings>("storage");
   const s3in = body.s3 ?? {};
+  if (typeof s3in.endpoint === "string" && s3in.endpoint.trim()) {
+    try {
+      await assertPublicUrl(s3in.endpoint.trim());
+    } catch (e) {
+      return Response.json(
+        { error: `S3 endpoint rejected: ${e instanceof Error ? e.message : "invalid host"}` },
+        { status: 400 },
+      );
+    }
+  }
   const s3 = {
     ...current.s3,
     ...(typeof s3in.endpoint === "string" ? { endpoint: s3in.endpoint.trim() } : {}),
