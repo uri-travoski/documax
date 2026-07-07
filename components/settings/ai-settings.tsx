@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useDialog } from "@/components/dialog";
 import { FormRow, jsonHeaders, SaveButton, Toggle, useSave } from "@/components/settings/ui";
 
 type Provider = {
@@ -106,6 +107,7 @@ function ProviderForm({
 }
 
 export function AiSettings() {
+  const { confirm } = useDialog();
   const [providers, setProviders] = useState<Provider[]>([]);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [tests, setTests] = useState<Record<string, TestResult | "running">>({});
@@ -123,6 +125,17 @@ export function AiSettings() {
 
   const patch = async (publicId: string, body: object) => {
     await fetch(`/api/settings/ai/providers/${publicId}`, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify(body) });
+    reload();
+  };
+  const remove = async (p: Provider) => {
+    const ok = await confirm({
+      title: `Delete ${p.name}?`,
+      message: "This AI provider is removed. Documents it already processed keep their data; new processing fails over to your other providers.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
+    await fetch(`/api/settings/ai/providers/${p.publicId}`, { method: "DELETE" });
     reload();
   };
   const runTest = async (publicId: string) => {
@@ -163,6 +176,7 @@ export function AiSettings() {
               ) : null}
               <button className="btn btn--secondary btn--sm" onClick={() => runTest(p.publicId)}>Test</button>
               <button className="btn btn--ghost btn--sm" onClick={() => setEditing(editing === p.publicId ? null : p.publicId)}>Edit</button>
+              <button className="btn btn--delete btn--sm" onClick={() => remove(p)}>Delete</button>
               <Toggle on={p.enabled} label={`${p.name} enabled`} onChange={(v) => patch(p.publicId, { enabled: v })} />
             </span>
           </div>
