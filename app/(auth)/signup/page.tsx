@@ -15,7 +15,7 @@ export default async function SignupPage() {
         title="Set up DocuMax"
         sub="Create the admin account for this instance."
       />
-      <SignupForm />
+      <SignupForm requiresSetupToken={Boolean(process.env.SETUP_TOKEN)} />
       <AuthFoot>This first account gets the admin role; registration closes after it.</AuthFoot>
     </>
   );

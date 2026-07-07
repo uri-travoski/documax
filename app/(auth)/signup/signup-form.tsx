@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuthBox } from "@/components/auth-card";
 
-export function SignupForm() {
+export function SignupForm({ requiresSetupToken = false }: { requiresSetupToken?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -21,6 +21,7 @@ export function SignupForm() {
         name: data.get("name"),
         email: data.get("email"),
         password: data.get("password"),
+        setupToken: data.get("setupToken") || undefined,
       }),
     }).catch(() => null);
     if (res?.ok) {
@@ -41,6 +42,13 @@ export function SignupForm() {
             {error}
           </div>
         )}
+        {requiresSetupToken && (
+          <div className="field">
+            <label className="label" htmlFor="setupToken">Setup token</label>
+            <input className="input" id="setupToken" name="setupToken" autoComplete="off" required />
+            <p className="help">The <code>SETUP_TOKEN</code> this instance was started with.</p>
+          </div>
+        )}
         <div className="field">
           <label className="label" htmlFor="name">Your name</label>
           <input className="input" id="name" name="name" autoComplete="name" required />
@@ -51,8 +59,8 @@ export function SignupForm() {
         </div>
         <div className="field">
           <label className="label" htmlFor="password">Password</label>
-          <input className="input" id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
-          <p className="help">At least 8 characters.</p>
+          <input className="input" id="password" name="password" type="password" autoComplete="new-password" minLength={12} required />
+          <p className="help">At least 12 characters.</p>
         </div>
         <button className="btn btn--primary w-full" type="submit" disabled={busy}>
           {busy ? "Creating account…" : "Create admin account"}
