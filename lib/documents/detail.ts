@@ -48,7 +48,7 @@ export type DocDetailDto = {
   extractedText: string | null;
   fileUrl: string | null;
   previewKind: "image" | "pdf" | "none";
-  typeId: number | null;
+  typeIds: number[];
   categoryIds: number[];
   ownerIds: number[];
   tagNames: string[];
@@ -74,7 +74,7 @@ export async function loadDocDetail(publicId: string): Promise<DocDetailDto | nu
         }).format(d)
       : undefined;
 
-  const [typeLink] = await db.select({ id: documentTypeLinks.typeId }).from(documentTypeLinks).where(eq(documentTypeLinks.documentId, doc.id)).limit(1);
+  const typeRows = await db.select({ id: documentTypeLinks.typeId }).from(documentTypeLinks).where(eq(documentTypeLinks.documentId, doc.id));
   const catRows = await db.select({ id: documentCategories.categoryId }).from(documentCategories).where(eq(documentCategories.documentId, doc.id));
   const tagRows = await db.select({ name: tags.name }).from(documentTags).innerJoin(tags, eq(documentTags.tagId, tags.id)).where(eq(documentTags.documentId, doc.id));
   const ownerRows = await db.select({ id: documentOwners.ownerId }).from(documentOwners).where(eq(documentOwners.documentId, doc.id));
@@ -240,7 +240,7 @@ export async function loadDocDetail(publicId: string): Promise<DocDetailDto | nu
     extractedText: doc.extractedText ? doc.extractedText.slice(0, 20_000) : null,
     fileUrl,
     previewKind,
-    typeId: typeLink?.id ?? null,
+    typeIds: typeRows.map((r) => r.id),
     categoryIds: catRows.map((c) => c.id),
     ownerIds: ownerRows.map((o) => o.id),
     tagNames: tagRows.map((t) => t.name),

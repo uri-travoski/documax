@@ -54,7 +54,11 @@ function Row({
           {row.amountLabel && <span className="doc-amount"> ({row.amountLabel})</span>}
         </Link>
         <span className="doc-sub">
-          {row.typeName && <span className="taxchip">{row.typeName}</span>}
+          {row.typeNames.map((t) => (
+            <span className="taxchip" key={t}>
+              {t}
+            </span>
+          ))}
           {row.categoryNames.slice(0, 2).map((c) => (
             <span className="taxchip" key={c}>
               {c}
@@ -65,7 +69,7 @@ function Row({
               {row.categoryNames.length - 2}+
             </span>
           )}
-          {(row.typeName || row.categoryNames.length > 0) && row.channel && <span className="vsep" aria-hidden />}
+          {(row.typeNames.length > 0 || row.categoryNames.length > 0) && row.channel && <span className="vsep" aria-hidden />}
           {row.channel && (
             <span className="src">
               <ChannelIcon channel={row.channel} />

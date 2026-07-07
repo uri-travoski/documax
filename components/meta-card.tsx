@@ -13,7 +13,7 @@ type Doc = {
   expiryDate: string | null;
   amount: string | null;
   currency: string | null;
-  typeId: number | null;
+  typeIds: number[];
   categoryIds: number[];
   ownerIds: number[];
   tagNames: string[];
@@ -131,7 +131,7 @@ function MultiRow({
   label: string;
   selectedIds: number[];
   options: Option[];
-  patchKey: "categoryIds" | "ownerIds";
+  patchKey: "categoryIds" | "ownerIds" | "typeIds";
   publicId: string;
   refresh: () => void;
 }) {
@@ -223,15 +223,9 @@ export function MetaCard({
   const router = useRouter();
   const refresh = () => router.refresh();
   const lowConfidence = doc.aiConfidence != null && doc.aiConfidence < 70 && !doc.reviewed;
-  const typeName = types.find((t) => t.id === doc.typeId)?.name ?? null;
 
   const saveField = (key: string) => async (value: string) => {
     const err = await patch(doc.publicId, { [key]: value === "" ? null : value });
-    if (!err) refresh();
-    return err;
-  };
-  const saveTypeId = async (value: string) => {
-    const err = await patch(doc.publicId, { typeId: value === "" ? null : Number(value) });
     if (!err) refresh();
     return err;
   };
@@ -250,8 +244,7 @@ export function MetaCard({
       </div>
       <Row label="Name" display={doc.name}
         editor={(close) => <InlineForm defaultValue={doc.name ?? ""} onSave={saveField("name")} close={close} />} />
-      <Row label="Type" display={typeName}
-        editor={(close) => <InlineForm defaultValue={doc.typeId ? String(doc.typeId) : ""} options={types} onSave={saveTypeId} close={close} />} />
+      <MultiRow label="Types" selectedIds={doc.typeIds} options={types} patchKey="typeIds" publicId={doc.publicId} refresh={refresh} />
       <MultiRow label="Categories" selectedIds={doc.categoryIds} options={categories} patchKey="categoryIds" publicId={doc.publicId} refresh={refresh} />
       <MultiRow label="Document users" selectedIds={doc.ownerIds} options={owners} patchKey="ownerIds" publicId={doc.publicId} refresh={refresh} />
       <Row label="Vendor" display={doc.vendor}

@@ -19,7 +19,7 @@ export type DocRowDto = {
   publicId: string;
   title: string;
   amountLabel: string | null;
-  typeName: string | null;
+  typeNames: string[];
   categoryNames: string[];
   channel: string | null;
   ext: string | null;
@@ -224,18 +224,18 @@ export async function listDocuments(tab: Tab, filters: ListFilters = {}, page = 
         .groupBy(ingestionEvents.documentId)
     : [];
 
-  const typeByDoc = new Map(typeLinks.map((l) => [l.documentId, l.name]));
+  const typesByDoc = new Map<number, string[]>();
+  for (const l of typeLinks) typesByDoc.set(l.documentId, [...(typesByDoc.get(l.documentId) ?? []), l.name]);
   const catsByDoc = new Map<number, string[]>();
   for (const l of categoryLinks) catsByDoc.set(l.documentId, [...(catsByDoc.get(l.documentId) ?? []), l.name]);
   const channelByDoc = new Map(channels.map((c) => [c.documentId, c.channel]));
 
   return rows.map((doc) => {
-    const typeName = typeByDoc.get(doc.id) ?? null;
     return {
       publicId: doc.publicId,
       title: doc.name ?? doc.originalFilename,
       amountLabel: amountLabelFor(doc.amount, doc.currency),
-      typeName,
+      typeNames: typesByDoc.get(doc.id) ?? [],
       categoryNames: catsByDoc.get(doc.id) ?? [],
       channel: channelByDoc.get(doc.id) ?? null,
       ext: doc.sourceExt,
@@ -304,7 +304,8 @@ export async function listDocumentsForExport(tab: Tab, filters: ListFilters = {}
     .where(inArray(ingestionEvents.documentId, ids))
     .groupBy(ingestionEvents.documentId);
 
-  const typeByDoc = new Map(typeLinks.map((l) => [l.documentId, l.name]));
+  const typesByDoc = new Map<number, string[]>();
+  for (const l of typeLinks) typesByDoc.set(l.documentId, [...(typesByDoc.get(l.documentId) ?? []), l.name]);
   const catsByDoc = new Map<number, string[]>();
   for (const l of categoryLinks) catsByDoc.set(l.documentId, [...(catsByDoc.get(l.documentId) ?? []), l.name]);
   const ownersByDoc = new Map<number, string[]>();
@@ -313,7 +314,7 @@ export async function listDocumentsForExport(tab: Tab, filters: ListFilters = {}
 
   return rows.map((doc) => ({
     name: doc.name ?? doc.originalFilename,
-    type: typeByDoc.get(doc.id) ?? "",
+    type: (typesByDoc.get(doc.id) ?? []).join("; "),
     categories: (catsByDoc.get(doc.id) ?? []).join("; "),
     owners: (ownersByDoc.get(doc.id) ?? []).join("; "),
     vendor: doc.vendor ?? "",

@@ -76,9 +76,10 @@ export async function replaceTags(documentId: number, names: string[]): Promise<
   }
 }
 
-export async function replaceTypeLink(documentId: number, typeId: number | null): Promise<void> {
+// types are multi-value (like categories); replace the whole set
+export async function replaceTypeLinks(documentId: number, typeIds: number[]): Promise<void> {
   await db.delete(documentTypeLinks).where(eq(documentTypeLinks.documentId, documentId));
-  if (typeId) {
+  for (const typeId of [...new Set(typeIds)]) {
     await db.insert(documentTypeLinks).values({ documentId, typeId }).onConflictDoNothing();
   }
 }
