@@ -53,19 +53,27 @@ async function extractPdf(bytes: Buffer): Promise<ExtractionOutcome> {
 // OCR them (generic OpenAI-compatible models reject a raw PDF as an image; only
 // a few — e.g. Gemini — accept it). unpdf + @napi-rs/canvas are ESM/native and
 // dynamically imported to stay out of the Next bundle. maxPages bounds cost.
-export async function renderPdfPages(bytes: Buffer, maxPages = 8): Promise<string[]> {
+export async function renderPdfPages(bytes: Buffer, maxPages = 6): Promise<string[]> {
   const { getDocumentProxy, renderPageAsImage } = await import("unpdf");
   const canvasImport = () => import("@napi-rs/canvas");
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
   const pages = Math.min(pdf.numPages, maxPages);
+  // Keep the combined image payload under provider limits (some cap the decoded
+  // image content at ~20-30MB). Render at a moderate scale and stop once the
+  // byte budget is hit — always keep at least page 1.
+  const MAX_TOTAL_BYTES = 18 * 1024 * 1024;
   const urls: string[] = [];
+  let total = 0;
   for (let i = 1; i <= pages; i++) {
-    const url = await renderPageAsImage(new Uint8Array(bytes), i, {
+    const url = (await renderPageAsImage(new Uint8Array(bytes), i, {
       canvasImport,
-      scale: 2,
+      scale: 1.5,
       toDataURL: true,
-    });
-    urls.push(url as unknown as string);
+    })) as unknown as string;
+    const approxBytes = Math.floor((url.length - url.indexOf(",") - 1) * 0.75);
+    if (urls.length > 0 && total + approxBytes > MAX_TOTAL_BYTES) break;
+    urls.push(url);
+    total += approxBytes;
   }
   return urls;
 }

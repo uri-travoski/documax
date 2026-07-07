@@ -17,11 +17,13 @@ export type ProcessJobData = { documentId: number };
 const VISION_INSTRUCTION =
   "Transcribe all text in this document exactly as written. Output the raw text only — no commentary, no markup.";
 
-// Bound a single job's wall-clock. Frees the worker slot and marks the doc
-// failed instead of a hung parser / slow provider parking a slot indefinitely.
+// Bound a single job's ESSENTIAL work (load -> extract -> classify). Frees the
+// worker slot and marks the doc failed instead of a hung parser / slow provider
+// parking a slot indefinitely. Embeddings run AFTER this cap (see embedDocument)
+// so a slow embed can never fail an already-classified document.
 // (Note: cannot interrupt a synchronous CPU loop — that's why we also cap input
 // size and vision bytes, and should keep parser deps patched.)
-const JOB_TIMEOUT_MS = 120_000;
+const JOB_TIMEOUT_MS = 180_000;
 // Cap bytes sent to a vision model (memory + base64 string size + AI cost).
 const MAX_VISION_BYTES = 15 * 1024 * 1024;
 
@@ -222,27 +224,8 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
   });
 
   // (thumbnails removed — the UI renders a colour-by-type file icon instead)
-
-  // ---- embed (non-fatal, own try/catch: an embedding failure must never
-  // mark an extracted document failed; re-embed backfills later) ----
-  if (extracted) {
-    try {
-      const active = await getActiveEmbeddingsProvider();
-      if (active) {
-        const vector = await createEmbedding(active, extracted);
-        await db
-          .update(documents)
-          .set({
-            embedding: vector,
-            embeddingModel: active.embeddingModel ?? active.model,
-            embeddedAt: new Date(),
-          })
-          .where(eq(documents.id, doc.id));
-      }
-    } catch (e) {
-      console.warn(`[embed] doc ${doc.id} non-fatal: ${e instanceof Error ? e.message : e}`);
-    }
-  }
+  // (embeddings run AFTER finalize — see embedDocument — so a slow or failed
+  // embed can never trip the pipeline timeout and mark a classified doc failed.)
 }
 
 export async function processDocument(job: Job<ProcessJobData>): Promise<void> {
@@ -277,6 +260,9 @@ export async function processDocument(job: Job<ProcessJobData>): Promise<void> {
       .where(eq(documents.id, documentId));
     // rules run AFTER AI (the design order: received → AI → rules → review)
     await runRules(documentId);
+    // embeddings are non-essential and can be slow — run them here, past the
+    // finalize, so they can never fail an already-classified document
+    await embedDocument(documentId);
     console.log(`[process] doc ${documentId}: ai_processed`);
   } catch (e) {
     if (e instanceof DuplicateDocumentError) {
@@ -311,5 +297,32 @@ async function runRules(documentId: number): Promise<void> {
     if (appliedNames.length) console.log(`[rules] doc ${documentId}: applied ${appliedNames.join(", ")}`);
   } catch (e) {
     console.warn(`[rules] doc ${documentId} non-fatal: ${e instanceof Error ? e.message : e}`);
+  }
+}
+
+// embeddings are non-fatal and run AFTER the doc is finalized, outside the
+// pipeline timeout, with their own cap — a slow/failed embed must never mark an
+// already-classified document failed. The re-embed job backfills any misses.
+async function embedDocument(documentId: number): Promise<void> {
+  try {
+    const [row] = await db
+      .select({ text: documents.extractedText })
+      .from(documents)
+      .where(eq(documents.id, documentId))
+      .limit(1);
+    if (!row?.text) return;
+    const active = await getActiveEmbeddingsProvider();
+    if (!active) return;
+    const vector = await withTimeout(createEmbedding(active, row.text), 60_000);
+    await db
+      .update(documents)
+      .set({
+        embedding: vector,
+        embeddingModel: active.embeddingModel ?? active.model,
+        embeddedAt: new Date(),
+      })
+      .where(eq(documents.id, documentId));
+  } catch (e) {
+    console.warn(`[embed] doc ${documentId} non-fatal: ${e instanceof Error ? e.message : e}`);
   }
 }
