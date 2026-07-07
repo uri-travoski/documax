@@ -116,6 +116,16 @@ export const tags = pgTable("tags", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Curated vendor vocabulary (managed in Settings > Taxonomy). documents.vendor
+// stays a free-text value; the AI upserts each extracted vendor here so the list
+// self-populates, and users can add their own.
+export const vendors = pgTable("vendors", {
+  id: serial("id").primaryKey(),
+  publicId: uuid("public_id").notNull().unique().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const aiProviders = pgTable(
   "ai_providers",
   {

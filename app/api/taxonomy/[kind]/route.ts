@@ -1,13 +1,13 @@
 import { asc, eq } from "drizzle-orm";
 import { authenticate, unauthorized } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
-import { categories, documentTypes, owners, tags } from "@/lib/db/schema";
+import { categories, documentTypes, owners, tags, vendors } from "@/lib/db/schema";
 
 type Params = { params: Promise<{ kind: string }> };
 
 // taxonomy is user-accessible, not admin-only (the family curates it).
 // "users" = document users (owners table).
-const TABLES = { types: documentTypes, categories, tags, users: owners } as const;
+const TABLES = { types: documentTypes, categories, tags, users: owners, vendors } as const;
 
 function tableFor(kind: string) {
   return TABLES[kind as keyof typeof TABLES] ?? null;

@@ -14,6 +14,7 @@ import {
   documentTypes,
   owners,
   tags,
+  vendors,
 } from "./db/schema";
 
 export async function matchOrCreateTag(name: string): Promise<number> {
@@ -38,7 +39,7 @@ export async function matchOrCreateTag(name: string): Promise<number> {
 }
 
 async function matchByName(
-  table: typeof documentTypes | typeof categories | typeof owners,
+  table: typeof documentTypes | typeof categories | typeof owners | typeof vendors,
   name: string,
 ): Promise<number | null> {
   const rows = await db
@@ -52,7 +53,7 @@ async function matchByName(
 // create-or-match by name (case-insensitive). Rules explicitly assign these,
 // so an unknown value is created rather than dropped.
 export async function matchOrCreateNamed(
-  table: typeof documentTypes | typeof categories | typeof owners,
+  table: typeof documentTypes | typeof categories | typeof owners | typeof vendors,
   name: string,
 ): Promise<number> {
   const existing = await matchByName(table, name);
@@ -120,5 +121,10 @@ export async function linkTaxonomy(documentId: number, c: Classification): Promi
     if (ownerId) {
       await db.insert(documentOwners).values({ documentId, ownerId }).onConflictDoNothing();
     }
+  }
+  // vendor is a free-text field on the document; register it in the curated
+  // vendor vocabulary (create-or-match) so the taxonomy list self-populates.
+  if (c.vendor) {
+    await matchOrCreateNamed(vendors, c.vendor).catch(() => {});
   }
 }

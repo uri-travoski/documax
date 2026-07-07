@@ -1,5 +1,6 @@
 "use client";
 
+import { Trash } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { useDialog } from "@/components/dialog";
 import { FormRow, jsonHeaders, SaveButton, Toggle, useSave } from "@/components/settings/ui";
@@ -175,8 +176,10 @@ export function AiSettings() {
                 ))
               ) : null}
               <button className="btn btn--secondary btn--sm" onClick={() => runTest(p.publicId)}>Test</button>
-              <button className="btn btn--ghost btn--sm" onClick={() => setEditing(editing === p.publicId ? null : p.publicId)}>Edit</button>
-              <button className="btn btn--delete btn--sm" onClick={() => remove(p)}>Delete</button>
+              <button className="btn btn--secondary btn--sm" onClick={() => setEditing(editing === p.publicId ? null : p.publicId)}>Edit</button>
+              <button className="btn btn--delete btn--sm btn--icononly" onClick={() => remove(p)} aria-label={`Delete ${p.name}`} title="Delete">
+                <Trash size={18} />
+              </button>
               <Toggle on={p.enabled} label={`${p.name} enabled`} onChange={(v) => patch(p.publicId, { enabled: v })} />
             </span>
           </div>

@@ -9,6 +9,7 @@ const KINDS = [
   { kind: "types", title: "Document types", hint: "Passport, Receipt, Invoice…" },
   { kind: "categories", title: "Categories", hint: "Identity, Finance, Household… (a document can have several)" },
   { kind: "users", title: "Document users", hint: "People a document belongs to or is for; also reminder recipients." },
+  { kind: "vendors", title: "Vendors", hint: "Companies/issuers on your documents (Woolworths, NRMA…). The AI adds these automatically; add your own too." },
   { kind: "tags", title: "Tags", hint: "Lowercase keywords; unused tags are pruned weekly." },
 ] as const;
 

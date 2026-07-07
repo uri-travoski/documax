@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { authenticate, forbidden, unauthorized } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
-import { documents } from "@/lib/db/schema";
+import { documents, vendors } from "@/lib/db/schema";
 import { loadDocDetail } from "@/lib/documents/detail";
 import { getDriverForProvider } from "@/lib/storage";
-import { replaceCategoryLinks, replaceOwnerLinks, replaceTags, replaceTypeLink } from "@/lib/taxonomy";
+import { matchOrCreateNamed, replaceCategoryLinks, replaceOwnerLinks, replaceTags, replaceTypeLink } from "@/lib/taxonomy";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -73,6 +73,10 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 
   await db.update(documents).set(set).where(eq(documents.id, doc.id));
+  // a manually-set vendor joins the curated vendor vocabulary too
+  if (typeof set.vendor === "string" && set.vendor) {
+    await matchOrCreateNamed(vendors, set.vendor).catch(() => {});
+  }
   if ("typeId" in b) await replaceTypeLink(doc.id, Number.isInteger(b.typeId) ? b.typeId : null);
   if ("categoryIds" in b && Array.isArray(b.categoryIds)) {
     await replaceCategoryLinks(doc.id, b.categoryIds.filter((x: unknown) => Number.isInteger(x)));
