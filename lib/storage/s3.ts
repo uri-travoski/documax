@@ -5,10 +5,42 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { getSignedUrl as presign } from "@aws-sdk/s3-request-presigner";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SignedUrlOptions, StorageDriver } from "./types";
 
 const DEFAULT_TTL_SECONDS = 300;
+
+// S3/R2 does support presigned URLs, but we proxy reads through /api/files/s3
+// (same HMAC-token model as local/gdrive) so previews load SAME-ORIGIN — under
+// the app's CSP — and the safe file-serving headers apply uniformly.
+function sessionSecret(): string {
+  const s = process.env.APP_SESSION_SECRET;
+  if (!s) throw new Error("APP_SESSION_SECRET is not set");
+  return s;
+}
+const b64url = (b: Buffer) => b.toString("base64url");
+const hmac = (payload: string) => createHmac("sha256", sessionSecret()).update(payload).digest();
+
+export type S3Token = { k: string; m?: string; f?: string; exp: number };
+export function signS3Token(payload: S3Token): string {
+  const body = b64url(Buffer.from(JSON.stringify(payload), "utf8"));
+  return `${body}.${b64url(hmac(body))}`;
+}
+export function verifyS3Token(token: string): S3Token | null {
+  const [body, sig] = token.split(".");
+  if (!body || !sig) return null;
+  const expected = hmac(body);
+  const given = Buffer.from(sig, "base64url");
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  try {
+    const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as S3Token;
+    if (typeof p.k !== "string" || typeof p.exp !== "number") return null;
+    if (p.exp * 1000 < Date.now()) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
 
 export type S3DriverConfig = {
   endpoint?: string;
@@ -65,17 +97,12 @@ export class S3Driver implements StorageDriver {
   }
 
   async getSignedUrl(key: string, opts: SignedUrlOptions = {}): Promise<string> {
-    return presign(
-      this.client,
-      new GetObjectCommand({
-        Bucket: this.bucket,
-        Key: key,
-        ResponseContentType: opts.mime,
-        ResponseContentDisposition: opts.filename
-          ? `inline; filename="${opts.filename.replaceAll('"', "")}"`
-          : undefined,
-      }),
-      { expiresIn: opts.ttlSeconds ?? DEFAULT_TTL_SECONDS },
-    );
+    const token = signS3Token({
+      k: key,
+      m: opts.mime,
+      f: opts.filename,
+      exp: Math.floor(Date.now() / 1000) + (opts.ttlSeconds ?? DEFAULT_TTL_SECONDS),
+    });
+    return `/api/files/s3?token=${encodeURIComponent(token)}`;
   }
 }
