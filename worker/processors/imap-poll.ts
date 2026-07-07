@@ -43,8 +43,20 @@ export async function pollImapOnce(): Promise<PollResult> {
     auth: { user: imap.user, pass: decryptSecret(imap.passwordEnc) },
     logger: false,
   });
+  // ImapFlow surfaces async socket faults (e.g. a TLS/socket timeout) as an
+  // 'error' EVENT. Without a listener Node treats an EventEmitter 'error' as
+  // fatal and kills the whole worker process — attach one so an IMAP timeout is
+  // logged, not fatal. The in-flight operation still rejects and is handled by
+  // the try/catch below (or the BullMQ job failure).
+  client.on("error", (e) => {
+    console.error(`[imap] client error (non-fatal): ${e instanceof Error ? e.message : e}`);
+  });
 
-  await client.connect();
+  try {
+    await client.connect();
+  } catch (e) {
+    return { ...result, errors: [`connect failed: ${e instanceof Error ? e.message : e}`] };
+  }
   try {
     const lock = await client.getMailboxLock("INBOX");
     try {
