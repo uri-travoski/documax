@@ -2,13 +2,18 @@
 // each provider's base_url — cloud APIs only, never self-hosted (DESIGN.md).
 import { decryptSecret } from "../crypto";
 import type { aiProviders } from "../db/schema";
+import { assertPublicUrl } from "../net/ssrf-guard";
 
 export type ProviderRow = typeof aiProviders.$inferSelect;
 
 const trimBase = (url: string) => url.replace(/\/+$/, "");
 
 async function post(provider: ProviderRow, path: string, body: object): Promise<unknown> {
-  const res = await fetch(`${trimBase(provider.baseUrl)}${path}`, {
+  const url = `${trimBase(provider.baseUrl)}${path}`;
+  // re-resolve + validate the host at request time (not only at save) to narrow
+  // the DNS-rebinding window on admin-configured provider base URLs
+  await assertPublicUrl(url);
+  const res = await fetch(url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${decryptSecret(provider.apiKeyEncrypted)}`,

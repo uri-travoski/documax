@@ -1,7 +1,11 @@
 // Standalone worker process (CommonJS in production — keep grammY, jose and
 // next/* out of everything this imports; docs/gotchas.md).
 import { Queue, Worker } from "bullmq";
+import { assertRequiredEnv } from "../lib/env-check";
 import { connection, PROCESS_QUEUE, REEMBED_QUEUE } from "../lib/queue";
+
+// fail fast on a missing/weak encryption key or session secret
+assertRequiredEnv();
 import { getSection } from "../lib/settings";
 import { reconcileTelegramPoller, stopTelegramPoller } from "../lib/telegram/poller";
 import { pollImapOnce, type EmailSettings } from "./processors/imap-poll";
