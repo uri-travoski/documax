@@ -2,7 +2,7 @@
 // next/* out of everything this imports; docs/gotchas.md).
 import { Queue, Worker } from "bullmq";
 import { assertRequiredEnv } from "../lib/env-check";
-import { connection, PROCESS_QUEUE, REEMBED_QUEUE } from "../lib/queue";
+import { connection, MOVE_STORAGE_QUEUE, PROCESS_QUEUE, REEMBED_QUEUE } from "../lib/queue";
 
 // fail fast on a missing/weak encryption key or session secret
 assertRequiredEnv();
@@ -10,6 +10,7 @@ import { getSection } from "../lib/settings";
 import { reconcileTelegramPoller, stopTelegramPoller } from "../lib/telegram/poller";
 import { pollImapOnce, type EmailSettings } from "./processors/imap-poll";
 import { runLifecycleOnce } from "./processors/lifecycle";
+import { moveStorage } from "./processors/move-storage";
 import { processDocument } from "./processors/process-document";
 import { reembedAll } from "./processors/reembed";
 import { runRemindersOnce } from "./processors/reminders";
@@ -30,6 +31,12 @@ const reembedWorker = new Worker(REEMBED_QUEUE, () => reembedAll().then(() => un
   concurrency: 1,
 });
 reembedWorker.on("failed", (_job, err) => console.error(`[reembed] job failed: ${err.message}`));
+
+const moveStorageWorker = new Worker(MOVE_STORAGE_QUEUE, moveStorage, {
+  connection: connection(),
+  concurrency: 1,
+});
+moveStorageWorker.on("failed", (_job, err) => console.error(`[move-storage] job failed: ${err.message}`));
 
 worker.on("completed", (job) => console.log(`[worker] ${job.id} completed`));
 worker.on("failed", (job, err) =>
@@ -98,7 +105,13 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
     console.log(`[worker] ${sig} — closing`);
     clearInterval(telegramTimer);
     stopTelegramPoller();
-    await Promise.all([worker.close(), reembedWorker.close(), imapWorker.close(), ...cronWorkers.map((w) => w.close())]);
+    await Promise.all([
+      worker.close(),
+      reembedWorker.close(),
+      moveStorageWorker.close(),
+      imapWorker.close(),
+      ...cronWorkers.map((w) => w.close()),
+    ]);
     process.exit(0);
   });
 }

@@ -461,6 +461,23 @@ export default function ManualPage() {
           won&apos;t be able to open them.
         </div>
 
+        <h3>Moving existing documents to a different backend</h3>
+        <p>
+          Switching the active backend above only affects <strong>new</strong> uploads. To relocate documents you
+          already have — say, everything currently on the server, into S3/R2/B2 — use <strong>Move files</strong>,
+          below the backend picker. Choose <em>From</em> and <em>To</em> and click <strong>Move</strong>: every
+          document on the source backend is copied to the destination, verified, and removed from the source, while
+          keeping the same record — nothing about the document itself (its metadata, tags, review status) changes,
+          only where its file lives. A progress bar tracks it live with an estimated time remaining, and once it
+          finishes the destination becomes the new active backend automatically, so new uploads follow along too.
+        </p>
+        <div className="manual-note">
+          A move only ever touches documents still on the source backend, so it&apos;s always safe to click{" "}
+          <strong>Move</strong> again with the same From/To if anything interrupts it (a brief outage, restarting the
+          server) — already-moved documents are simply skipped, and only what&apos;s left picks up where it stopped.
+          Only one move can run at a time.
+        </div>
+
         <h3>Deleting a document — and what happens to the file</h3>
         <p>
           Deleting a document (an admin action, from its page or a bulk selection) removes it from DocuMax

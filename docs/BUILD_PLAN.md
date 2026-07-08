@@ -130,3 +130,9 @@ Shipped after the Phase 0–14 v1 line; each built, verified, version-tagged. De
   their own. `documents.vendor` stays free text, so filters/rules/export are unchanged.
 - **Multi-select document type** — a document can carry several types (like categories);
   `document_type_links` always allowed it, the UI/DTOs/PATCH now use it. No schema change.
+- **Move files** — Settings → Storage → bulk-relocate every document from one backend to
+  another (`worker/processors/move-storage.ts`, single-flight `move-storage` queue job with
+  live progress/ETA). Resumable by construction (always queries documents still on the
+  source), auto-switches the active provider on completion, and 200+ file tested against
+  Local ↔ S3(MinIO); see `docs/gotchas.md` for two bugs the testing surfaced (stale-jobId
+  reuse, stale-active-job recovery).
