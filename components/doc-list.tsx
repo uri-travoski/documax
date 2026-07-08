@@ -247,7 +247,7 @@ export function DocList({
             </>
           )}
           {exportHref && (
-            <a className="btn btn--ghost btn--sm" href={exportHref} aria-label="Export filtered documents as CSV">
+            <a className="btn btn--primary btn--sm" href={exportHref} aria-label="Export filtered documents as CSV">
               <DownloadSimple size={15} />
               Export CSV
             </a>
