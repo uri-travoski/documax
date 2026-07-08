@@ -369,6 +369,18 @@ export default function ManualPage() {
           files keep opening no matter how often you switch.
         </p>
 
+        <div className="manual-note">
+          <strong>Only one backend is active at a time.</strong> The three chips (<em>On this server</em>,{" "}
+          <em>S3 / R2 / B2</em>, <em>Google Drive</em>) are not independent — clicking a chip both opens its settings{" "}
+          <strong>and</strong> selects it as the active backend for new uploads; the active chip shows a green dot and
+          &ldquo;- Active&rdquo;. This means <strong>filling in and saving credentials for a second backend also
+          switches storage to it</strong>, even if you only meant to add it alongside an existing one — for example,
+          setting up R2 first and later pasting in Google Drive credentials makes Drive active, silently moving new
+          uploads off R2. Your R2 settings aren&apos;t lost (every backend&apos;s credentials are kept, whether active
+          or not), but if you wanted R2 to stay active, click back to the <em>S3 / R2 / B2</em> chip and Save after
+          configuring Drive.
+        </div>
+
         <h3>On this server (default)</h3>
         <p>
           Files are stored on the server&apos;s document volume, organised into per-year folders. Nothing to configure —

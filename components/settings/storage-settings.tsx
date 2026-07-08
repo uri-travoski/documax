@@ -83,7 +83,8 @@ export function StorageSettings() {
       <div className="flex flex-wrap gap-2">
         {PROVIDERS.map(([id, label]) => (
           <button type="button" key={id} className={`filter-chip${cfg.provider === id ? " is-on" : ""}`} onClick={() => setProvider(id)}>
-            {label}
+            {cfg.provider === id && <span className="dot" />}
+            {label}{cfg.provider === id ? " - Active" : ""}
           </button>
         ))}
       </div>
