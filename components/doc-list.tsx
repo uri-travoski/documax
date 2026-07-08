@@ -218,11 +218,34 @@ export function DocList({
     ? [...new Set(rows.map((r) => r.group))].map((g) => ({ label: g, rows: rows.filter((r) => r.group === g) }))
     : [{ label: null as string | null, rows }];
 
+  const canBulkSelect = approvable || canDelete;
+  const failedIds = rows.filter((r) => r.status.tone === "failed").map((r) => r.publicId);
+
   return (
     <>
       <div className="list-head">
         <div className="flex items-center gap-3">
           <span className="count">{countLabel}</span>
+          {canBulkSelect && rows.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => setSelected(new Set(rows.map((r) => r.publicId)))}
+              >
+                Select all
+              </button>
+              {failedIds.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => setSelected(new Set(failedIds))}
+                >
+                  Select failed ({failedIds.length})
+                </button>
+              )}
+            </>
+          )}
           {exportHref && (
             <a className="btn btn--ghost btn--sm" href={exportHref} aria-label="Export filtered documents as CSV">
               <DownloadSimple size={15} />
