@@ -8,12 +8,17 @@ type MailDto = {
   smtp: { host: string; port: number; secure: boolean; user: string; password_set: boolean; from: string };
 };
 
+type TestState = { testing: boolean; result: { ok: boolean; latencyMs?: number; error?: string } | null };
+const IDLE_TEST: TestState = { testing: false, result: null };
+
 export function MailSettings() {
   const [data, setData] = useState<MailDto | null>(null);
   const [imapPw, setImapPw] = useState("");
   const [smtpPw, setSmtpPw] = useState("");
   const imapSave = useSave();
   const smtpSave = useSave();
+  const [imapTest, setImapTest] = useState<TestState>(IDLE_TEST);
+  const [smtpTest, setSmtpTest] = useState<TestState>(IDLE_TEST);
 
   useEffect(() => {
     fetch("/api/settings/email").then(async (r) => r.ok && setData(await r.json())).catch(() => {});
@@ -22,6 +27,26 @@ export function MailSettings() {
 
   const setImap = (k: string, v: unknown) => setData({ ...data, imap: { ...data.imap, [k]: v } });
   const setSmtp = (k: string, v: unknown) => setData({ ...data, smtp: { ...data.smtp, [k]: v } });
+
+  async function testConnection(kind: "imap" | "smtp", setTest: (s: TestState) => void) {
+    setTest({ testing: true, result: null });
+    const res = await fetch("/api/settings/email/test", {
+      method: "POST", headers: jsonHeaders, body: JSON.stringify({ kind }),
+    }).catch(() => null);
+    const body = await res?.json().catch(() => null);
+    setTest({ testing: false, result: body ?? { ok: false, error: "Could not reach the server." } });
+  }
+
+  const saveImap = () =>
+    fetch("/api/settings/email", {
+      method: "PUT", headers: jsonHeaders,
+      body: JSON.stringify({ imap: { ...data.imap, password: imapPw || undefined } }),
+    });
+  const saveSmtp = () =>
+    fetch("/api/settings/email", {
+      method: "PUT", headers: jsonHeaders,
+      body: JSON.stringify({ smtp: { ...data.smtp, password: smtpPw || undefined } }),
+    });
 
   return (
     <>
@@ -32,12 +57,7 @@ export function MailSettings() {
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          const ok = await imapSave.save(() =>
-            fetch("/api/settings/email", {
-              method: "PUT", headers: jsonHeaders,
-              body: JSON.stringify({ imap: { ...data.imap, password: imapPw || undefined } }),
-            }),
-          );
+          const ok = await imapSave.save(saveImap);
           if (ok) setImapPw("");
         }}
       >
@@ -52,7 +72,31 @@ export function MailSettings() {
         <FormRow label="Always capture body" description="Also ingest the mail body as a PDF even when attachments exist.">
           <Toggle on={data.imap.alwaysCaptureBody} label="Always capture body" onChange={(v) => setImap("alwaysCaptureBody", v)} />
         </FormRow>
-        <div className="mt-4 flex justify-end"><SaveButton state={imapSave.state}>Save IMAP</SaveButton></div>
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+          {imapTest.result && (
+            <span
+              className="text-sm"
+              style={{ color: imapTest.result.ok ? "var(--color-success-default)" : "var(--color-danger-default)" }}
+            >
+              {imapTest.result.ok ? `Connected — ${imapTest.result.latencyMs}ms` : imapTest.result.error}
+            </span>
+          )}
+          <button
+            type="button"
+            className="btn btn--secondary"
+            disabled={imapTest.testing}
+            onClick={async () => {
+              const ok = await imapSave.save(saveImap);
+              if (ok) {
+                setImapPw("");
+                await testConnection("imap", setImapTest);
+              }
+            }}
+          >
+            {imapTest.testing ? "Testing…" : "Save & test connection"}
+          </button>
+          <SaveButton state={imapSave.state}>Save IMAP</SaveButton>
+        </div>
       </form>
 
       <div className="settings-head mt-8">
@@ -62,12 +106,7 @@ export function MailSettings() {
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          const ok = await smtpSave.save(() =>
-            fetch("/api/settings/email", {
-              method: "PUT", headers: jsonHeaders,
-              body: JSON.stringify({ smtp: { ...data.smtp, password: smtpPw || undefined } }),
-            }),
-          );
+          const ok = await smtpSave.save(saveSmtp);
           if (ok) setSmtpPw("");
         }}
       >
@@ -79,7 +118,31 @@ export function MailSettings() {
           <input className="input input--mono w-64" type="password" value={smtpPw} onChange={(e) => setSmtpPw(e.target.value)} />
         </FormRow>
         <FormRow label="From address"><input className="input input--mono w-64" value={data.smtp.from} onChange={(e) => setSmtp("from", e.target.value)} placeholder="documax@example.com" /></FormRow>
-        <div className="mt-4 flex justify-end"><SaveButton state={smtpSave.state}>Save SMTP</SaveButton></div>
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+          {smtpTest.result && (
+            <span
+              className="text-sm"
+              style={{ color: smtpTest.result.ok ? "var(--color-success-default)" : "var(--color-danger-default)" }}
+            >
+              {smtpTest.result.ok ? `Connected — ${smtpTest.result.latencyMs}ms` : smtpTest.result.error}
+            </span>
+          )}
+          <button
+            type="button"
+            className="btn btn--secondary"
+            disabled={smtpTest.testing}
+            onClick={async () => {
+              const ok = await smtpSave.save(saveSmtp);
+              if (ok) {
+                setSmtpPw("");
+                await testConnection("smtp", setSmtpTest);
+              }
+            }}
+          >
+            {smtpTest.testing ? "Testing…" : "Save & test connection"}
+          </button>
+          <SaveButton state={smtpSave.state}>Save SMTP</SaveButton>
+        </div>
       </form>
     </>
   );
