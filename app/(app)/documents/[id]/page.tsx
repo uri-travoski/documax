@@ -14,7 +14,6 @@ import { MetaCard } from "@/components/meta-card";
 import { requireUser } from "@/lib/auth/guards";
 import { loadDocDetail, listCategories, listOwners, type Stage } from "@/lib/documents/detail";
 import { amountLabelFor, listDocumentTypes } from "@/lib/documents/list";
-import { findSimilar } from "@/lib/search";
 
 export const metadata = { title: "Document — DocuMax" };
 
@@ -31,11 +30,10 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
   const { id } = await params;
   const doc = await loadDocDetail(id);
   if (!doc) notFound();
-  const [types, categories, owners, similar] = await Promise.all([
+  const [types, categories, owners] = await Promise.all([
     listDocumentTypes(),
     listCategories(),
     listOwners(),
-    findSimilar(id, 5),
   ]);
 
   return (
@@ -62,12 +60,40 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
         </span>
       </div>
 
-      <div className="mb-6">
-        <MetaCard doc={doc} types={types} categories={categories} owners={owners} />
-      </div>
-
       <div className="detail-grid">
-        <div className="flex flex-col gap-6">
+        <div className="dg-meta">
+          <MetaCard doc={doc} types={types} categories={categories} owners={owners} />
+        </div>
+
+        <div className="dg-pipeline card card--pad">
+          <div className="section-title">
+            <span className="eyebrow">Pipeline</span>
+          </div>
+          <div className="pipeline">
+            {doc.stages.map((stage) => (
+              <div className={`stage stage--${stage.state}`} key={stage.title}>
+                <span className="stage-icon"><StageIcon state={stage.state} /></span>
+                <span className="stage-body">
+                  <span className="stage-title">{stage.title}</span>
+                  {stage.note && <span className="stage-note">{stage.note}</span>}
+                  {stage.error && <span className="stage-error">{stage.error}</span>}
+                </span>
+                {stage.time && <span className="stage-time">{stage.time}</span>}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {doc.aiSummary ? (
+          <div className="dg-summary card card--pad">
+            <div className="section-title"><span className="eyebrow">AI summary</span></div>
+            <p className="text-ink-secondary">{doc.aiSummary}</p>
+          </div>
+        ) : (
+          <div className="dg-summary card card--pad text-sm text-ink-muted">No AI summary for this document yet.</div>
+        )}
+
+        <div className="dg-file">
           <FilePreview
             fileUrl={doc.fileUrl}
             title={doc.title}
@@ -76,97 +102,50 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
             previewKind={doc.previewKind}
             ext={doc.sourceExt}
           />
-
-          {doc.aiSummary && (
-            <div className="card card--pad">
-              <div className="section-title"><span className="eyebrow">AI summary</span></div>
-              <p className="text-ink-secondary">{doc.aiSummary}</p>
-            </div>
-          )}
-
-          {doc.extractedText ? (
-            <div className="card card--pad">
-              <div className="section-title"><span className="eyebrow">Extracted text</span></div>
-              <pre className="extracted">{doc.extractedText}</pre>
-            </div>
-          ) : (
-            <div className="card card--pad text-sm text-ink-muted">No text extracted from this document yet.</div>
-          )}
         </div>
 
-        <div className="flex flex-col gap-6">
-          <div className="card card--pad">
-            <div className="section-title">
-              <span className="eyebrow">Pipeline</span>
-            </div>
-            <div className="pipeline">
-              {doc.stages.map((stage) => (
-                <div className={`stage stage--${stage.state}`} key={stage.title}>
-                  <span className="stage-icon"><StageIcon state={stage.state} /></span>
-                  <span className="stage-body">
-                    <span className="stage-title">{stage.title}</span>
-                    {stage.note && <span className="stage-note">{stage.note}</span>}
-                    {stage.error && <span className="stage-error">{stage.error}</span>}
-                  </span>
-                  {stage.time && <span className="stage-time">{stage.time}</span>}
-                </div>
-              ))}
-            </div>
+        {doc.extractedText ? (
+          <div className="dg-extracted card card--pad">
+            <div className="section-title"><span className="eyebrow">Extracted text</span></div>
+            <pre className="extracted">{doc.extractedText}</pre>
           </div>
+        ) : (
+          <div className="dg-extracted card card--pad text-sm text-ink-muted">No text extracted from this document yet.</div>
+        )}
 
-          <div className="card card--pad">
-            <div className="section-title"><span className="eyebrow">Provenance</span></div>
-            {doc.events.map((e, i) => {
-              const source = e.channel === "web" ? "Upload" : e.channel === "email" ? "Email" : e.channel === "telegram" ? "Telegram" : e.channel;
-              return (
-                <div className="field-row" key={i}>
-                  <span className="field-key">{source}</span>
-                  <span className="field-val">
-                    {e.who ? <>by {e.who}</> : <span className="text-ink-muted">—</span>}
-                    {e.subject && <span className="text-ink-muted"> — {e.subject}</span>}
-                    {e.ip && <span className="ml-2 font-mono text-sm text-ink-muted">{e.ip}</span>}
-                  </span>
-                  <span className="stage-time">{e.time}</span>
-                </div>
-              );
-            })}
-            {doc.providers.classify && (
-              <div className="field-row">
-                <span className="field-key">Classified by</span>
+        <div className="dg-provenance card card--pad">
+          <div className="section-title"><span className="eyebrow">Provenance</span></div>
+          {doc.events.map((e, i) => {
+            const source = e.channel === "web" ? "Upload" : e.channel === "email" ? "Email" : e.channel === "telegram" ? "Telegram" : e.channel;
+            return (
+              <div className="field-row" key={i}>
+                <span className="field-key">{source}</span>
                 <span className="field-val">
-                  {doc.providers.classify}
-                  {doc.aiConfidence != null && (
-                    <span className="ml-2 font-mono text-sm text-ink-muted">confidence {doc.aiConfidence}</span>
-                  )}
+                  {e.who ? <>by {e.who}</> : <span className="text-ink-muted">—</span>}
+                  {e.subject && <span className="text-ink-muted"> — {e.subject}</span>}
+                  {e.ip && <span className="ml-2 font-mono text-sm text-ink-muted">{e.ip}</span>}
                 </span>
+                <span className="stage-time">{e.time}</span>
               </div>
-            )}
-            {doc.providers.vision && (
-              <div className="field-row">
-                <span className="field-key">Read by (vision)</span>
-                <span className="field-val">{doc.providers.vision}</span>
-              </div>
-            )}
-          </div>
-
-          {similar.length > 0 && (
-            <div className="card card--pad">
-              <div className="section-title"><span className="eyebrow">Similar documents</span></div>
-              <div className="flex flex-col">
-                {similar.map((s) => (
-                  <Link
-                    key={s.publicId}
-                    className="field-row items-center hover:underline"
-                    href={`/documents/${s.publicId}`}
-                  >
-                    <span className="field-key font-mono uppercase">{s.ext ?? "file"}</span>
-                    <span className="field-val">{s.title}</span>
-                  </Link>
-                ))}
-              </div>
+            );
+          })}
+          {doc.providers.classify && (
+            <div className="field-row">
+              <span className="field-key">Classified by</span>
+              <span className="field-val">
+                {doc.providers.classify}
+                {doc.aiConfidence != null && (
+                  <span className="ml-2 font-mono text-sm text-ink-muted">confidence {doc.aiConfidence}</span>
+                )}
+              </span>
             </div>
           )}
-
+          {doc.providers.vision && (
+            <div className="field-row">
+              <span className="field-key">Read by (vision)</span>
+              <span className="field-val">{doc.providers.vision}</span>
+            </div>
+          )}
         </div>
       </div>
     </div>
