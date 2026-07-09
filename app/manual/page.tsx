@@ -317,15 +317,72 @@ export default function ManualPage() {
       <section id="email-setup">
         <h2>Setting up · Email</h2>
         <p>
-          <strong>Why:</strong> so you can forward bills and statements straight into DocuMax instead of downloading and
-          re-uploading them.
+          <strong>Why:</strong>{" "}
+          so you can forward bills and statements straight into DocuMax instead of downloading and re-uploading them.
         </p>
         <p>
-          <strong>How:</strong> under <em>Settings → Mail</em>, enter the IMAP host, port, username, password and folder of
-          the mailbox you want DocuMax to watch. It polls that mailbox on a schedule; each new message&apos;s attachments are
-          ingested (subject to the junk filter), and the sender and subject are stored as provenance. Use a dedicated
-          mailbox or a filtered folder so only the mail you intend gets ingested.
+          <strong>How:</strong>{" "}
+          under <em>Settings → Mail</em>, enter the IMAP host, port, username, password and folder of the mailbox you
+          want DocuMax to watch, plus the SMTP details it should send reminder emails from. It polls the mailbox on a
+          schedule; each new message&apos;s attachments are ingested (subject to the junk filter), and the sender and
+          subject are stored as provenance. Use a dedicated mailbox or a filtered folder so only the mail you intend
+          gets ingested. Use <strong>Save &amp; test connection</strong>{" "}
+          (on both the IMAP and SMTP forms) to verify — it connects for real and shows the round-trip time or the exact
+          error, so a typo or a wrong port shows up immediately instead of only once a message fails to arrive.
         </p>
+
+        <h3>Using Gmail</h3>
+        <div className="manual-note">
+          <strong>Your normal Gmail password will not work here.</strong>{" "}
+          Google blocks IMAP/SMTP sign-in with a regular account password — DocuMax (like any mail client) needs an{" "}
+          <strong>App Password</strong>: a 16-character code generated specifically for it, which you can revoke later
+          without changing your real Gmail password.
+        </div>
+        <ol>
+          <li>
+            Turn on <strong>2-Step Verification</strong>{" "}
+            on the Google account, if it isn&apos;t already — App Passwords don&apos;t exist without it.
+          </li>
+          <li>
+            Go to{" "}
+            <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer noopener">
+              myaccount.google.com/apppasswords
+            </a>{" "}
+            (or from your Google Account: <em>Security → 2-Step Verification → App passwords</em>).
+          </li>
+          <li>
+            Create a new app password and name it something you&apos;ll recognise later, e.g.{" "}
+            <span className="manual-kbd">DocuMax</span> — Google shows you a 16-character code once.
+          </li>
+          <li>
+            Paste that code as the <strong>Password</strong>{" "}
+            in <em>Settings → Mail</em>{" "}
+            — for the IMAP form if you&apos;re using Gmail to receive, the SMTP form if you&apos;re using it to send
+            reminders, or both if it&apos;s the same account for each.
+          </li>
+        </ol>
+        <p>Gmail&apos;s server settings:</p>
+        <ul>
+          <li>
+            <strong>IMAP</strong>{" "}
+            — host <span className="manual-kbd">imap.gmail.com</span>, port{" "}
+            <span className="manual-kbd">993</span>, TLS <strong>on</strong>.
+          </li>
+          <li>
+            <strong>SMTP</strong>{" "}
+            — host <span className="manual-kbd">smtp.gmail.com</span>, port{" "}
+            <span className="manual-kbd">587</span>, TLS <strong>off</strong>{" "}
+            (the connection upgrades to TLS automatically on port 587 — turning the toggle on here is for port 465
+            instead, and will fail the connection test on 587).
+          </li>
+        </ul>
+        <div className="manual-note">
+          If <em>App passwords</em>{" "}
+          doesn&apos;t appear under Security, 2-Step Verification isn&apos;t on yet — turn that on first and the option
+          appears. Google Workspace accounts may also need an admin to allow app passwords for the organisation. A
+          revoked or deleted app password fails the connection test with an authentication error, not a timeout —
+          generate a fresh one and update it in Settings → Mail if that happens.
+        </div>
       </section>
 
       <section id="telegram-setup">

@@ -69,7 +69,8 @@ docker push ghcr.io/uri-travoski/documax:latest
 - **Email**: point Settings → Mail at a dedicated IMAP mailbox. Attachments
   become documents; mails without attachments are captured as PDFs of the
   body. The worker polls on an interval (IMAP changes need
-  `docker compose restart worker`).
+  `docker compose restart worker`). Gmail needs an **App Password** (not your
+  normal password) — see the in-app manual's Email section for the steps.
 - **Telegram**: create a bot with @BotFather, paste the token in Settings →
   Telegram (the webhook registers automatically — `APP_BASE_URL` must be your
   real public https domain), then whitelist each sender's numeric user id.
