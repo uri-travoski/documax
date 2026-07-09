@@ -56,44 +56,73 @@ function stripUnrenderable(html: string): string {
     .replace(/<img[^>]*>/gi, "");
 }
 
+// Render one content tree to a PDF Buffer. Rejects on any pdfmake failure —
+// including layout errors (e.g. table `_minWidth`) that only surface during
+// streaming at `doc.end()`, not at construction time.
+function contentToPdf(content: unknown, subject?: string | null): Promise<Buffer> {
+  const docDefinition = {
+    content: [
+      ...(subject ? [{ text: subject, fontSize: 14, bold: true, margin: [0, 0, 0, 10] }] : []),
+      content,
+    ],
+    defaultStyle: { font: "Roboto", fontSize: 10 },
+  };
+  const chunks: Buffer[] = [];
+  return new Promise((resolve, reject) => {
+    let doc: NodeJS.ReadableStream & { end(): void };
+    try {
+      doc = new printerCtor!(fonts!).createPdfKitDocument(docDefinition);
+    } catch (e) {
+      reject(e);
+      return;
+    }
+    doc.on("data", (c: Buffer) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+    try {
+      doc.end();
+    } catch (e) {
+      reject(e);
+    }
+  });
+}
+
 export async function renderEmailBodyToPdf(input: {
   html?: string | null;
   text?: string | null;
   subject?: string | null;
 }): Promise<Buffer> {
   await ensureWarm();
+
+  const plainText = input.text ?? input.subject ?? "(empty message)";
+
+  // No HTML at all → straight to the simple, always-safe text path.
+  if (!input.html) return contentToPdf([{ text: plainText }], input.subject);
+
   const { JSDOM } = await import("jsdom");
   const htmlToPdfmake = (await import("html-to-pdfmake")).default;
 
-  let content: unknown;
-  if (input.html) {
+  try {
     const dom = new JSDOM("");
     // Drop `font-family` from the email's CSS: the server printer only has
     // Roboto registered, and pdfmake THROWS on any unregistered font name
     // (`Font 'Arial' ... is not defined`). Real email HTML references
     // arbitrary families, so ignore them all and let defaultStyle's Roboto
     // apply everywhere (weights/italics still work — Roboto has all four).
-    content = htmlToPdfmake(stripUnrenderable(input.html), {
+    const content = htmlToPdfmake(stripUnrenderable(input.html), {
       window: dom.window,
       ignoreStyles: ["font-family"],
     });
-  } else {
-    content = [{ text: input.text ?? "(empty message)" }];
+    return await contentToPdf(content, input.subject);
+  } catch (e) {
+    // Rich HTML → PDF is brittle against real-world email markup (table
+    // layouts break pdfmake's width math with `Cannot read ... '_minWidth'`,
+    // etc.). Rather than chase each quirk, degrade to a plain-text PDF so a
+    // document is ALWAYS produced — better a readable text capture than a
+    // permanently-stuck email.
+    console.warn(
+      `[render] HTML→PDF failed (${e instanceof Error ? e.message : e}); falling back to plain text`,
+    );
+    return contentToPdf([{ text: plainText }], input.subject);
   }
-  const docDefinition = {
-    content: [
-      ...(input.subject ? [{ text: input.subject, fontSize: 14, bold: true, margin: [0, 0, 0, 10] }] : []),
-      content,
-    ],
-    defaultStyle: { font: "Roboto", fontSize: 10 },
-  };
-
-  const doc = new printerCtor!(fonts!).createPdfKitDocument(docDefinition);
-  const chunks: Buffer[] = [];
-  return new Promise((resolve, reject) => {
-    doc.on("data", (c: Buffer) => chunks.push(c));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-    doc.on("error", reject);
-    doc.end();
-  });
 }
