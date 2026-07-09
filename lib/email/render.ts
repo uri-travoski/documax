@@ -15,7 +15,13 @@ async function ensureWarm(): Promise<void> {
   // export shape varies by version AND by ESM interop wrapping: 0.2.23 IS the
   // font map; older builds nested it under .vfs / .pdfMake.vfs; tsx may hide
   // CJS exports behind .default — probe for the actual font key
-  const vfsMod = (await import("pdfmake/build/vfs_fonts")) as Record<string, unknown> & {
+  // NOTE: the `.js` extension is REQUIRED. The compiled worker resolves this
+  // dynamic import with Node's ESM resolver, which does NOT guess extensions,
+  // and pdfmake 0.2 ships no `exports` map to resolve the bare subpath — so
+  // `pdfmake/build/vfs_fonts` throws ERR_MODULE_NOT_FOUND at runtime even
+  // though the file exists (tsx's lenient resolver hides this in dev). See
+  // docs/gotchas.md.
+  const vfsMod = (await import("pdfmake/build/vfs_fonts.js")) as Record<string, unknown> & {
     vfs?: Record<string, string>;
     pdfMake?: { vfs?: Record<string, string> };
     default?: Record<string, unknown> & { vfs?: Record<string, string> };

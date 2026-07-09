@@ -7,7 +7,7 @@ declare module "pdfmake" {
     createPdfKitDocument(docDefinition: object): PdfKitDoc;
   }
 }
-declare module "pdfmake/build/vfs_fonts" {
+declare module "pdfmake/build/vfs_fonts.js" {
   const mod: Record<string, unknown> & {
     vfs?: Record<string, string>;
     pdfMake?: { vfs?: Record<string, string> };
