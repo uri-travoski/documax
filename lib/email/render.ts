@@ -68,7 +68,15 @@ export async function renderEmailBodyToPdf(input: {
   let content: unknown;
   if (input.html) {
     const dom = new JSDOM("");
-    content = htmlToPdfmake(stripUnrenderable(input.html), { window: dom.window });
+    // Drop `font-family` from the email's CSS: the server printer only has
+    // Roboto registered, and pdfmake THROWS on any unregistered font name
+    // (`Font 'Arial' ... is not defined`). Real email HTML references
+    // arbitrary families, so ignore them all and let defaultStyle's Roboto
+    // apply everywhere (weights/italics still work — Roboto has all four).
+    content = htmlToPdfmake(stripUnrenderable(input.html), {
+      window: dom.window,
+      ignoreStyles: ["font-family"],
+    });
   } else {
     content = [{ text: input.text ?? "(empty message)" }];
   }

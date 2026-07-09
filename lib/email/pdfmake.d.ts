@@ -15,5 +15,8 @@ declare module "pdfmake/build/vfs_fonts.js" {
   export = mod;
 }
 declare module "html-to-pdfmake" {
-  export default function htmlToPdfmake(html: string, options?: { window?: unknown }): unknown;
+  export default function htmlToPdfmake(
+    html: string,
+    options?: { window?: unknown; ignoreStyles?: string[] },
+  ): unknown;
 }
