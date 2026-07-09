@@ -45,11 +45,11 @@ export function TopBar({ isAdmin }: { isAdmin: boolean }) {
   return (
     <header className="topbar">
       <span className="inline-flex items-center gap-2.5">
-        <span className="inline-flex items-center" style={{ color: "var(--color-header-fg)" }}>
+        <span className="topbar-brand-icon inline-flex items-center" style={{ color: "var(--color-header-fg)" }}>
           <BrandMark size={32} />
         </span>
         <span
-          className="brand-word font-display font-semibold leading-none only-desktop"
+          className="brand-word font-display font-semibold leading-none"
           style={{ fontSize: "1.6rem", paddingTop: "4px" }}
         >
           DocuMax
