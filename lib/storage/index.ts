@@ -1,7 +1,7 @@
 // Worker-shared module: relative imports only (no @/ alias — the worker
 // compiles lib/** as CommonJS without Next's path mapping).
-import { decryptSecret } from "../crypto";
-import { getSection } from "../settings";
+import { decryptSecret, encryptSecret } from "../crypto";
+import { getSection, mergeSection } from "../settings";
 import { GDriveDriver } from "./gdrive";
 import { LocalDriver } from "./local";
 import { S3Driver } from "./s3";
@@ -17,6 +17,12 @@ async function buildGDriveDriver(): Promise<GDriveDriver> {
     clientSecret: decryptSecret(gdrive.clientSecretEnc),
     refreshToken: decryptSecret(gdrive.refreshTokenEnc),
     folderId: gdrive.folderId,
+    onRefreshTokenRotated: async (newToken) => {
+      const current = await getSection<StorageSettings>("storage");
+      await mergeSection<StorageSettings>("storage", {
+        gdrive: { ...current.gdrive, refreshTokenEnc: encryptSecret(newToken) },
+      });
+    },
   });
 }
 

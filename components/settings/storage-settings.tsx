@@ -126,6 +126,10 @@ export function StorageSettings() {
               refresh token. Paste the values below — a self-hosted HTTP install must paste credentials because the
               in-browser connect flow needs HTTPS.
             </span>
+            <span className="text-sm font-medium">
+              Important: set the OAuth consent screen&apos;s publishing status to &ldquo;In production&rdquo;. While it is
+              in &ldquo;Testing&rdquo;, Google expires refresh tokens after 7 days and Drive storage stops working weekly.
+            </span>
           </div>
           <FormRow label="Client ID"><input className="input" value={cfg.gdrive.clientId} onChange={(e) => setGd({ clientId: e.target.value })} /></FormRow>
           <FormRow label="Client secret" description={cfg.gdrive.clientSecret_set ? "Stored — leave blank to keep it." : undefined}>

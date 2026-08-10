@@ -41,7 +41,15 @@ export function verifyGDriveToken(token: string): GDriveToken | null {
   }
 }
 
-export type GDriveConfig = { clientId: string; clientSecret: string; refreshToken: string; folderId?: string };
+export type GDriveConfig = {
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+  folderId?: string;
+  // Google occasionally rotates the refresh token in the refresh response;
+  // persist it or the stored token eventually stops working.
+  onRefreshTokenRotated?: (newToken: string) => Promise<void>;
+};
 
 // short-lived access-token cache keyed by refresh token
 const tokenCache = new Map<string, { token: string; expAt: number }>();
@@ -59,9 +67,32 @@ async function accessToken(cfg: GDriveConfig): Promise<string> {
       grant_type: "refresh_token",
     }),
   });
-  if (!res.ok) throw new Error(`Google token refresh failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
-  const j = (await res.json()) as { access_token: string; expires_in: number };
+  if (!res.ok) {
+    const text = (await res.text()).slice(0, 200);
+    if (res.status === 400 && text.includes("invalid_grant")) {
+      throw new Error(
+        "Google refresh token rejected (invalid_grant). If this recurs weekly, the OAuth consent " +
+          "screen is in 'Testing' mode — Google expires its refresh tokens after 7 days. Set the app's " +
+          "publishing status to 'In production' (Google Cloud Console → OAuth consent screen), then " +
+          "obtain a new refresh token once. Otherwise the token was revoked — generate a new one.",
+      );
+    }
+    throw new Error(`Google token refresh failed (${res.status}): ${text}`);
+  }
+  const j = (await res.json()) as { access_token: string; expires_in: number; refresh_token?: string };
   tokenCache.set(cfg.refreshToken, { token: j.access_token, expAt: Date.now() + (j.expires_in ?? 3600) * 1000 });
+  if (j.refresh_token && j.refresh_token !== cfg.refreshToken) {
+    tokenCache.set(j.refresh_token, tokenCache.get(cfg.refreshToken)!);
+    tokenCache.delete(cfg.refreshToken);
+    cfg.refreshToken = j.refresh_token;
+    if (cfg.onRefreshTokenRotated) {
+      try {
+        await cfg.onRefreshTokenRotated(j.refresh_token);
+      } catch {
+        // best-effort persistence; the in-memory token still works this run
+      }
+    }
+  }
   return j.access_token;
 }
 
