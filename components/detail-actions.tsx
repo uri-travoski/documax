@@ -1,5 +1,7 @@
 "use client";
 
+import { approveDocuments } from "./approve-documents";
+
 import { ArrowClockwise, Trash } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -21,13 +23,12 @@ export function ApproveButton({ publicId }: { publicId: string }) {
         });
         if (!ok) return;
         setBusy(true);
-        await fetch("/api/documents/approve", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ publicIds: [publicId] }),
-        });
-        setBusy(false);
-        router.refresh();
+        if (await approveDocuments([publicId])) {
+          window.location.replace("/inbox");
+        } else {
+          setBusy(false);
+          router.refresh();
+        }
       }}
     >
       {busy ? "Approving…" : "Approve"}

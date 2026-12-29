@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Job } from "bullmq";
-import { and, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { chatCompletion, createEmbedding, imageDataUrl, visionMessages } from "../../lib/ai/client";
 import { classifyDocument } from "../../lib/ai/classify";
 import { getActiveEmbeddingsProvider, withProvider } from "../../lib/ai/providers";
@@ -107,7 +107,15 @@ async function mergeIfDuplicateText(
 
 async function runPipeline(doc: DocumentRow): Promise<void> {
   const driver = await getDriverForProvider(doc.storageProvider);
-  const bytes = await stage("load", () => driver.get(doc.storageKey));
+  const [bytes, [event]] = await Promise.all([
+    stage("load", () => driver.get(doc.storageKey)),
+    db
+      .select()
+      .from(ingestionEvents)
+      .where(eq(ingestionEvents.documentId, doc.id))
+      .orderBy(desc(ingestionEvents.id))
+      .limit(1),
+  ]);
 
   // ---- extract (per format matrix; vision failover for images/scanned) ----
   let extracted: string | null = null;
@@ -119,6 +127,7 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
       bytes,
       mimeType: doc.mimeType,
       sourceExt: doc.sourceExt,
+      senderEmail: event?.senderEmail,
     });
     if (outcome.kind === "text") {
       extracted = outcome.text;
@@ -131,7 +140,7 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
         // images pass through as a single data URL.
         const imageUrls =
           outcome.source === "pdf"
-            ? await renderPdfPages(bytes)
+            ? await renderPdfPages(bytes, 6, event?.senderEmail)
             : [imageDataUrl(bytes, doc.mimeType ?? "image/png")];
         if (imageUrls.length === 0) {
           noneReason = "could not render any PDF pages for vision";
@@ -170,12 +179,6 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
     // Reprocess/Retry re-extracts text + re-embeds but must never re-derive the
     // AI title / taxonomy / dates over the human's values.
     if (doc.curatedAt != null || doc.reviewedAt != null) return;
-    const [event] = await db
-      .select()
-      .from(ingestionEvents)
-      .where(eq(ingestionEvents.documentId, doc.id))
-      .orderBy(desc(ingestionEvents.id))
-      .limit(1);
     const general = await getSection<{ timezone?: string }>("general");
     const timezone = general.timezone ?? "UTC";
     const typeNames = (await db.select({ n: documentTypes.name }).from(documentTypes)).map((r) => r.n);
@@ -193,7 +196,7 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
 
     // documents without their own date still need one for sorting/lifecycle
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
-    await db
+    const written = await db
       .update(documents)
       .set({
         name: classification.document_name ?? doc.originalFilename,
@@ -207,7 +210,9 @@ async function runPipeline(doc: DocumentRow): Promise<void> {
         currency: classification.currency,
         updatedAt: new Date(),
       })
-      .where(eq(documents.id, doc.id));
+      .where(and(eq(documents.id, doc.id), isNull(documents.curatedAt), isNull(documents.reviewedAt)))
+      .returning({ id: documents.id });
+    if (!written.length) return;
     await linkTaxonomy(doc.id, classification);
 
     // Give the stored file a human-readable name where the backend supports it

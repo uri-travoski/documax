@@ -1,9 +1,11 @@
 "use client";
 
+import { approveDocuments } from "./approve-documents";
+
 import { ArrowClockwise, Check, DownloadSimple, Trash, User } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { useDialog } from "@/components/dialog";
 import { DocThumb } from "@/components/doc-thumb";
 import { EmailIcon, TelegramIcon, UploadIcon } from "@/components/icons";
@@ -166,14 +168,12 @@ export function DocList({
     });
     if (!ok) return;
     setBusy(true);
-    await fetch("/api/documents/approve", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ publicIds: ids }),
+    await approveDocuments(ids);
+    startTransition(() => {
+      setSelected(new Set());
+      setBusy(false);
+      router.refresh();
     });
-    setSelected(new Set());
-    setBusy(false);
-    router.refresh();
   }
 
   async function remove(ids: string[]) {

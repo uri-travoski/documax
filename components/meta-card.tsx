@@ -2,7 +2,7 @@
 
 import { PencilSimple, Plus, X } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 
 type Option = { id: number; name: string };
 type Doc = {
@@ -88,10 +88,21 @@ function InlineForm({
   const [value, setValue] = useState(defaultValue);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
   const save = async () => {
+    if (busy) return;
     setBusy(true);
     const err = await onSave(value);
-    if (err) { setError(err); setBusy(false); } else close();
+    if (err) {
+      setError(err);
+      setBusy(false);
+    } else {
+      // Commit the editor close together with the refreshed server values.
+      startTransition(() => {
+        router.refresh();
+        close();
+      });
+    }
   };
   return (
     <span className="flex flex-col gap-2">
@@ -102,15 +113,15 @@ function InlineForm({
             {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         ) : multiline ? (
-          <textarea className="input" rows={3} value={value} placeholder={placeholder} autoFocus
+          <textarea className="input" rows={3} disabled={busy} value={value} placeholder={placeholder} autoFocus
             onChange={(e) => setValue(e.target.value)} />
         ) : (
-          <input className="input" type={type} value={value} placeholder={placeholder} autoFocus
+          <input className="input" type={type} disabled={busy} value={value} placeholder={placeholder} autoFocus
             onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
         )}
         <span className="flex items-center gap-2">
           <button className="btn btn--primary btn--sm" onClick={save} disabled={busy}>Save</button>
-          <button className="btn btn--ghost btn--sm" onClick={close}>Cancel</button>
+          <button className="btn btn--ghost btn--sm" disabled={busy} onClick={close}>Cancel</button>
         </span>
       </span>
       {hint && <span className="text-sm text-ink-muted">{hint}</span>}
@@ -141,10 +152,13 @@ function MultiRow({
   const available = options.filter((o) => !selectedIds.includes(o.id));
   const set = async (ids: number[]) => {
     setBusy(true);
-    await patch(publicId, { [patchKey]: ids });
-    setBusy(false);
-    setAdding(false);
-    refresh();
+    const error = await patch(publicId, { [patchKey]: ids });
+    if (error) window.alert(error);
+    startTransition(() => {
+      setBusy(false);
+      setAdding(false);
+      refresh();
+    });
   };
   return (
     <div className="field-row">
@@ -183,9 +197,13 @@ function TagsEditor({ doc, refresh }: { doc: Doc; refresh: () => void }) {
   const [busy, setBusy] = useState(false);
   const setTags = async (tags: string[]) => {
     setBusy(true);
-    await patch(doc.publicId, { tags });
-    setBusy(false);
-    refresh();
+    const error = await patch(doc.publicId, { tags });
+    if (error) window.alert(error);
+    startTransition(() => {
+      if (!error) setDraft("");
+      setBusy(false);
+      refresh();
+    });
   };
   return (
     <div className="field-row">
@@ -202,7 +220,7 @@ function TagsEditor({ doc, refresh }: { doc: Doc; refresh: () => void }) {
         <input className="input h-8 w-32" placeholder="add tag" value={draft} disabled={busy}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && draft.trim()) { setTags([...doc.tagNames, draft.trim().toLowerCase()]); setDraft(""); }
+            if (e.key === "Enter" && draft.trim()) { setTags([...doc.tagNames, draft.trim().toLowerCase()]); }
           }} />
       </span>
     </div>
@@ -226,13 +244,11 @@ export function MetaCard({
 
   const saveField = (key: string) => async (value: string) => {
     const err = await patch(doc.publicId, { [key]: value === "" ? null : value });
-    if (!err) refresh();
     return err;
   };
   const saveReminder = async (value: string) => {
     const nums = value.split(",").map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isInteger(n) && n > 0);
     const err = await patch(doc.publicId, { reminderIntervals: nums.length ? [...new Set(nums)].sort((a, b) => a - b) : null });
-    if (!err) refresh();
     return err;
   };
 

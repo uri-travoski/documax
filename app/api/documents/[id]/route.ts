@@ -37,7 +37,8 @@ export async function PATCH(request: Request, { params }: Params) {
   // any manual edit curates the doc — a later Reprocess/Retry must not re-derive
   // AI metadata over these hand-set values
   const set: Partial<typeof documents.$inferInsert> = { updatedAt: new Date(), curatedAt: new Date() };
-  if (typeof b.name === "string") set.name = b.name.trim() || null;
+  if (b.name === null) set.name = null;
+  else if (typeof b.name === "string") set.name = b.name.trim() || null;
   if ("vendor" in b) set.vendor = typeof b.vendor === "string" && b.vendor.trim() ? b.vendor.trim() : null;
   for (const field of ["documentDate", "expiryDate"] as const) {
     if (field in b) {

@@ -1,3 +1,4 @@
+import { vendorPasswords } from "./vendor";
 // Worker-shared module: relative imports only; ESM-only deps (unpdf) must be
 // loaded via dynamic import so the CJS worker build works (docs/gotchas.md).
 import JSZip from "jszip";
@@ -13,6 +14,7 @@ export type ExtractionOutcome =
 
 export type ExtractInput = {
   bytes: Buffer;
+  senderEmail?: string | null;
   mimeType?: string | null;
   sourceExt?: string | null;
 };
@@ -40,9 +42,23 @@ function kindOf(input: ExtractInput): "pdf" | "docx" | "xlsx" | "pptx" | "image"
   return "unknown";
 }
 
-async function extractPdf(bytes: Buffer): Promise<ExtractionOutcome> {
-  const { extractText, getDocumentProxy } = await import("unpdf");
-  const pdf = await getDocumentProxy(new Uint8Array(bytes));
+async function openPdf(bytes: Buffer, sender?: string | null) {
+  const { getDocumentProxy, createIsomorphicCanvasFactory } = await import("unpdf");
+  const CanvasFactory = await createIsomorphicCanvasFactory(() => import("@napi-rs/canvas"));
+  // PDF.js can transfer the backing buffer. Give each open its own copy.
+  for (const password of [undefined, ...vendorPasswords(sender)]) {
+    try {
+      return await getDocumentProxy(new Uint8Array(bytes), { password, CanvasFactory });
+    } catch (error) {
+      if ((error as Error).name !== "PasswordException") throw error;
+    }
+  }
+  throw new Error("Locked PDF. Check the sender and configured PDF passwords, then retry.");
+}
+
+async function extractPdf(bytes: Buffer, sender?: string | null): Promise<ExtractionOutcome> {
+  const { extractText } = await import("unpdf");
+  const pdf = await openPdf(bytes, sender);
   const { text } = await extractText(pdf, { mergePages: true });
   const merged = (Array.isArray(text) ? text.join("\n") : text).trim();
   if (merged.length < MIN_PDF_TEXT_CHARS) return { kind: "needs-vision", source: "pdf" };
@@ -53,10 +69,10 @@ async function extractPdf(bytes: Buffer): Promise<ExtractionOutcome> {
 // OCR them (generic OpenAI-compatible models reject a raw PDF as an image; only
 // a few — e.g. Gemini — accept it). unpdf + @napi-rs/canvas are ESM/native and
 // dynamically imported to stay out of the Next bundle. maxPages bounds cost.
-export async function renderPdfPages(bytes: Buffer, maxPages = 6): Promise<string[]> {
-  const { getDocumentProxy, renderPageAsImage } = await import("unpdf");
+export async function renderPdfPages(bytes: Buffer, maxPages = 6, sender?: string | null): Promise<string[]> {
+  const { renderPageAsImage } = await import("unpdf");
   const canvasImport = () => import("@napi-rs/canvas");
-  const pdf = await getDocumentProxy(new Uint8Array(bytes));
+  const pdf = await openPdf(bytes, sender);
   const pages = Math.min(pdf.numPages, maxPages);
   // Keep the combined image payload under provider limits (some cap the decoded
   // image content at ~20-30MB). Render at a moderate scale and stop once the
@@ -65,7 +81,7 @@ export async function renderPdfPages(bytes: Buffer, maxPages = 6): Promise<strin
   const urls: string[] = [];
   let total = 0;
   for (let i = 1; i <= pages; i++) {
-    const url = (await renderPageAsImage(new Uint8Array(bytes), i, {
+    const url = (await renderPageAsImage(pdf, i, {
       canvasImport,
       scale: 1.5,
       toDataURL: true,
@@ -154,7 +170,7 @@ function textSniff(bytes: Buffer): ExtractionOutcome {
 async function selectExtractor(input: ExtractInput): Promise<ExtractionOutcome> {
   switch (kindOf(input)) {
     case "pdf":
-      return extractPdf(input.bytes);
+      return extractPdf(input.bytes, input.senderEmail);
     case "docx":
       return extractDocx(input.bytes);
     case "xlsx":

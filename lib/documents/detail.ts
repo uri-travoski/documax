@@ -74,11 +74,13 @@ export async function loadDocDetail(publicId: string): Promise<DocDetailDto | nu
         }).format(d)
       : undefined;
 
-  const typeRows = await db.select({ id: documentTypeLinks.typeId }).from(documentTypeLinks).where(eq(documentTypeLinks.documentId, doc.id));
-  const catRows = await db.select({ id: documentCategories.categoryId }).from(documentCategories).where(eq(documentCategories.documentId, doc.id));
-  const tagRows = await db.select({ name: tags.name }).from(documentTags).innerJoin(tags, eq(documentTags.tagId, tags.id)).where(eq(documentTags.documentId, doc.id));
-  const ownerRows = await db.select({ id: documentOwners.ownerId }).from(documentOwners).where(eq(documentOwners.documentId, doc.id));
-  const events = await db.select().from(ingestionEvents).where(eq(ingestionEvents.documentId, doc.id)).orderBy(asc(ingestionEvents.id));
+  const [typeRows, catRows, tagRows, ownerRows, events] = await Promise.all([
+    db.select({ id: documentTypeLinks.typeId }).from(documentTypeLinks).where(eq(documentTypeLinks.documentId, doc.id)),
+    db.select({ id: documentCategories.categoryId }).from(documentCategories).where(eq(documentCategories.documentId, doc.id)),
+    db.select({ name: tags.name }).from(documentTags).innerJoin(tags, eq(documentTags.tagId, tags.id)).where(eq(documentTags.documentId, doc.id)),
+    db.select({ id: documentOwners.ownerId }).from(documentOwners).where(eq(documentOwners.documentId, doc.id)),
+    db.select().from(ingestionEvents).where(eq(ingestionEvents.documentId, doc.id)).orderBy(asc(ingestionEvents.id)),
+  ]);
 
   const providerIds = [doc.aiProviderId, doc.aiVisionProviderId].filter((x): x is number => x != null);
   const providerRows = providerIds.length

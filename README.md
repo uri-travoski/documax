@@ -124,3 +124,26 @@ with pgvector (FTS + semantic hybrid search) · BullMQ on Redis · a standalone
 Node worker for the pipeline (extract → classify → embed),
 ingestion polling and daily jobs · local-disk or S3-compatible storage with
 per-document backends.
+
+### Password-protected email PDFs and classification notes
+
+Set these optional worker environment variables in your private deployment .env, then run
+`docker compose up -d --force-recreate worker`. Replace the examples with your own values.
+
+```dotenv
+DOCUMAX_PDF_PASSWORDS='{"statements@bank.example":["current-password","previous-password"],"@otherbank.example":["another-password"]}'
+DOCUMAX_AI_NOTES='Classify monthly bank statements as Bank Statement. Use the statement closing date as the document date.'
+```
+
+The worker opens PDFs normally first. For locked attachments it uses the latest ingestion
+sender, matching an exact address before an exact @domain, ignoring case. Each list
+accepts up to ten supplied passwords in order. An empty address list disables domain
+fallback. Sender headers can be spoofed. Use trusted filtered mailboxes and dedicated
+PDF passwords. Protect .env and container access (Compose shares .env across services).
+Passwords stay out of model prompts. The original remains encrypted, while extracted
+text is stored normally and text or rendered scans may reach configured AI providers.
+Retry failed documents after updating passwords.
+
+Notes go to the chat provider as system instructions for every new classification.
+Keep secrets out of notes. Model compliance can vary. Use rules for deterministic
+overrides. Reprocessing preserves manually curated and approved metadata.
